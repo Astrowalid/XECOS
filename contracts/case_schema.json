@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PatientProfile",
+  "description": "Standardized Patient Profile Schema for Virtual ECOS simulation sessions",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "Unique session identifier"
+    },
+    "patient_name": {
+      "type": "string",
+      "description": "Full name of the standardized patient"
+    },
+    "patient_age": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 120,
+      "description": "Age of the patient in years"
+    },
+    "chief_complaint": {
+      "type": "string",
+      "description": "Primary complaint as expressed by the patient"
+    },
+    "hidden_pathology": {
+      "type": "string",
+      "description": "Underlying clinical condition to be discovered by the student"
+    },
+    "dialect": {
+      "type": "string",
+      "enum": ["darija", "tashlhit", "french", "english"],
+      "description": "Consultation dialect/language"
+    },
+    "vitals": {
+      "type": "object",
+      "properties": {
+        "blood_pressure": { "type": "string", "example": "165/95 mmHg" },
+        "heart_rate": { "type": "integer", "example": 88 },
+        "temperature": { "type": "number", "example": 37.1 },
+        "oxygen_saturation": { "type": "integer", "example": 98 }
+      }
+    }
+  },
+  "required": [
+    "session_id",
+    "patient_name",
+    "patient_age",
+    "chief_complaint",
+    "hidden_pathology",
+    "dialect"
+  ]
+}
