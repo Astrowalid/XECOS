@@ -1,0 +1,128 @@
+import json
+import logging
+from typing import Any
+import redis.asyncio as aioredis
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class RedisSessionManager:
+    """Centralized Redis Session State Manager.
+
+    Follows pinned contracts:
+    - session:{session_id}:profile -> Hash storing demographics and clinical facts
+    - session:{session_id}:history -> List of JSON-serialized turns: {"role": "...", "content": "..."}
+    """
+
+    def __init__(self) -> None:
+        self.redis: aioredis.Redis | None = None
+
+    async def connect(self) -> None:
+        """Initialize connection pool to redis_state:6379."""
+        logger.info(
+            "Connecting to Redis at %s:%s (DB %s)",
+            settings.REDIS_HOST,
+            settings.REDIS_PORT,
+            settings.REDIS_DB,
+        )
+        self.redis = aioredis.Redis(
+            host=settings.REDIS_HOST,
+            port=settings.REDIS_PORT,
+            db=settings.REDIS_DB,
+            password=settings.REDIS_PASSWORD,
+            decode_responses=True,
+            socket_timeout=5.0,
+            socket_connect_timeout=5.0,
+        )
+        await self.redis.ping()
+        logger.info("Successfully connected to redis_state.")
+
+    async def disconnect(self) -> None:
+        """Close connection pool gracefully."""
+        if self.redis:
+            await self.redis.aclose()
+            logger.info("Closed Redis connection pool.")
+
+    async def ping(self) -> bool:
+        """Check if Redis node is responsive."""
+        if not self.redis:
+            return False
+        try:
+            return await self.redis.ping()
+        except Exception as exc:
+            logger.error("Redis ping failed: %s", exc)
+            return False
+
+    def _profile_key(self, session_id: str) -> str:
+        return f"session:{session_id}:profile"
+
+    def _history_key(self, session_id: str) -> str:
+        return f"session:{session_id}:history"
+
+    # --- Patient Profile Operations ---
+
+    async def save_patient_profile(self, session_id: str, profile_data: dict[str, Any]) -> None:
+        """Persist patient profile in Redis hash."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        # Convert non-string values to JSON strings for Redis hash storage
+        mapping = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in profile_data.items()}
+        key = self._profile_key(session_id)
+        await self.redis.hset(key, mapping=mapping)
+        logger.info("Saved patient profile for session: %s", session_id)
+
+    async def get_patient_profile(self, session_id: str) -> dict[str, Any] | None:
+        """Retrieve patient profile from Redis hash."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        key = self._profile_key(session_id)
+        data = await self.redis.hgetall(key)
+        if not data:
+            return None
+
+        # Reconstruct typed fields
+        result: dict[str, Any] = {}
+        for k, v in data.items():
+            if k == "patient_age":
+                result[k] = int(v)
+            else:
+                try:
+                    result[k] = json.loads(v)
+                except (json.JSONDecodeError, TypeError):
+                    result[k] = v
+        return result
+
+    # --- Dialogue History Operations ---
+
+    async def append_dialogue_turn(self, session_id: str, role: str, content: str) -> None:
+        """Append a dialogue turn to session:{session_id}:history list."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        key = self._history_key(session_id)
+        turn_data = json.dumps({"role": role, "content": content})
+        await self.redis.rpush(key, turn_data)
+        logger.debug("Appended [%s] turn to session %s", role, session_id)
+
+    async def get_dialogue_history(self, session_id: str) -> list[dict[str, str]]:
+        """Retrieve all turns for session ordered chronologically."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        key = self._history_key(session_id)
+        items = await self.redis.lrange(key, 0, -1)
+        return [json.loads(item) for item in items]
+
+    async def clear_session(self, session_id: str) -> None:
+        """Remove all keys related to a session."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        await self.redis.delete(self._profile_key(session_id), self._history_key(session_id))
+
+
+# Singleton instance
+redis_manager = RedisSessionManager()
