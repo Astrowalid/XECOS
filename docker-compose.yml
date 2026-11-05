@@ -1,0 +1,43 @@
+services:
+  redis_state:
+    image: redis:7-alpine
+    container_name: redis_state
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - xecos_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  web_api_1:
+    build:
+      context: ./services/web_api
+      dockerfile: Dockerfile
+    container_name: web_api_1
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_HOST=redis_state
+      - REDIS_PORT=6379
+      - SERVICE_NAME=web_api_1
+      - LOG_LEVEL=info
+    depends_on:
+      redis_state:
+        condition: service_healthy
+    networks:
+      - xecos_network
+
+networks:
+  xecos_network:
+    name: xecos_network
+    driver: bridge
+
+volumes:
+  redis_data:
