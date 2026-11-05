@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PatientProfile",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "Unique session identifier"
+    },
+    "patient_name": {
+      "type": "string",
+      "description": "Virtual patient name"
+    },
+    "patient_age": {
+      "type": "integer",
+      "description": "Virtual patient age"
+    },
+    "chief_complaint": {
+      "type": "string",
+      "description": "Patient's presenting symptom in target dialect"
+    },
+    "hidden_pathology": {
+      "type": "string",
+      "description": "Underlying clinical diagnosis to be uncovered"
+    },
+    "dialect": {
+      "type": "string",
+      "enum": ["darija", "tashlhit", "french", "english"],
+      "description": "Consultation dialect/language"
+    }
+  },
+  "required": [
+    "session_id",
+    "patient_name",
+    "patient_age",
+    "chief_complaint",
+    "hidden_pathology",
+    "dialect"
+  ]
+}
