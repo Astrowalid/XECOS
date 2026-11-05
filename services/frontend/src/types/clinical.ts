@@ -29,3 +29,11 @@ export interface StreamChunk {
   token: string;
   done: boolean;
 }
+
+export interface ConsultationSession {
+  id: string;
+  title: string;
+  patient: PatientProfile;
+  messages: ChatMessage[];
+  createdAt: string;
+}
