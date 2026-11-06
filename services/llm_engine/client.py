@@ -15,7 +15,10 @@ import httpx
 # falls back to local machine port 11434 if unset.
 DEFAULT_OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 DEFAULT_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
+try:
+    DEFAULT_TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
+except TypeError:
+    DEFAULT_TIMEOUT = httpx.Timeout(60.0)
 
 
 def build_chat_messages(

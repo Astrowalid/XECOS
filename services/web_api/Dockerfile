@@ -2,7 +2,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8000
+    PORT=8000 \
+    PYTHONPATH="/app:/app/services/web_api"
 
 WORKDIR /app
 
@@ -12,11 +13,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies
-COPY requirements.txt .
+COPY services/web_api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application code
-COPY app ./app
+# Copy prompts, services, and web_api application code
+COPY prompts ./prompts
+COPY services ./services
+COPY services/web_api/app ./app
+COPY services/web_api/tests ./tests
 
 EXPOSE 8000
 
