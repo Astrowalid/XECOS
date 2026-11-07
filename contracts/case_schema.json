@@ -6,7 +6,7 @@
   "properties": {
     "session_id": {
       "type": "string",
-      "description": "Unique session identifier"
+      "description": "Unique clinical simulation session ID"
     },
     "patient_name": {
       "type": "string",
@@ -20,7 +20,7 @@
     },
     "chief_complaint": {
       "type": "string",
-      "description": "Primary complaint as expressed by the patient"
+      "description": "Primary complaint as expressed by the patient in target dialect"
     },
     "hidden_pathology": {
       "type": "string",
@@ -33,6 +33,7 @@
     },
     "vitals": {
       "type": "object",
+      "description": "Initial clinical vital signs",
       "properties": {
         "blood_pressure": { "type": "string", "example": "165/95 mmHg" },
         "heart_rate": { "type": "integer", "example": 88 },

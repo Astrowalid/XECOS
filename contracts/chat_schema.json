@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ChatMessageRequest",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "Session ID matching an existing patient case"
+    },
+    "message": {
+      "type": "string",
+      "description": "Student question or clinical remark"
+    },
+    "dialect": {
+      "type": "string",
+      "enum": ["darija", "tashlhit", "french", "english"],
+      "default": "darija"
+    }
+  },
+  "required": ["session_id", "message"]
+}
