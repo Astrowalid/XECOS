@@ -1,10 +1,16 @@
 export type Dialect = 'darija' | 'tashlhit' | 'french' | 'english';
 
+export type StationView = 'door' | 'room';
+
+export type AppTheme = 'light' | 'dark';
+
 export interface Vitals {
   bloodPressure: string;
   heartRate: number;
   temperature: number;
   oxygenSaturation: number;
+  bloodSugar?: string;
+  respiratoryRate?: number;
 }
 
 export interface PatientProfile {
@@ -36,4 +42,11 @@ export interface ConsultationSession {
   patient: PatientProfile;
   messages: ChatMessage[];
   createdAt: string;
+}
+
+export interface ClinicalScratchpad {
+  freeNotes: string;
+  hypotheses: string;
+  keyPoints: string;
+  lastSaved?: string;
 }

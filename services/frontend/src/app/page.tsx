@@ -1,20 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar, SidebarSessionItem } from '@/components/Sidebar';
 import { Header } from '@/components/Header';
-import { VitalsCard } from '@/components/VitalsCard';
-import { ChatBox } from '@/components/ChatBox';
-import { NewConsultationView, PresetPatient, presetPatients } from '@/components/NewConsultationView';
+import { DoorBriefingView } from '@/components/DoorBriefingView';
+import { PatientIdentityPanel } from '@/components/PatientIdentityPanel';
+import { ConsultationStream } from '@/components/ConsultationStream';
+import { ScratchpadPanel } from '@/components/ScratchpadPanel';
+import { OrdonnanceModal } from '@/components/OrdonnanceModal';
+import { TimeUpModal } from '@/components/TimeUpModal';
+import { NewConsultationView, PresetPatient } from '@/components/NewConsultationView';
 import { CreateCaseModal } from '@/components/CreateCaseModal';
-import { ConsultationSession, PatientProfile, Dialect } from '@/types/clinical';
-import { FileText, CheckCircle2 } from 'lucide-react';
+import { ConsultationSession, PatientProfile, Dialect, StationView } from '@/types/clinical';
 
 const initialHajjaFatima: PatientProfile = {
   sessionId: 'test-session-123',
   patientName: 'Hajja Fatima',
   patientAge: 58,
-  chiefComplaint: 'Sda3 f rasi w dwekh (Céphalées occipitales et vertiges)',
+  chiefComplaint: 'Sda3 f rasi w dwekh (Céphalées occipitales et vertiges rotatoires)',
   hiddenPathology: 'Hypertension artérielle mal équilibrée (Rupture thérapeutique)',
   dialect: 'darija',
   vitals: {
@@ -34,23 +37,49 @@ const initialSessions: ConsultationSession[] = [
       {
         id: 'init-1',
         role: 'patient',
-        content: 'Salam a si l\'tbib. Rasi kayderni men lor bzaf w melli kanoud kan7ess b dwekh...',
-        timestamp: '10:00',
+        content: 'Salam a si l\'tbib. Rasi kayderni men lor bzaf w melli kanoud kan7ess b dwekh kbira...',
+        timestamp: '08:00',
       },
     ],
-    createdAt: '10:00',
+    createdAt: '08:00',
   },
 ];
 
-export default function ConsultationPage() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [showVitalsPanel, setShowVitalsPanel] = useState(true);
+export default function ClinicalStationPage() {
+  const [stationView, setStationView] = useState<StationView>('door'); // Default to Page 1: "Briefing"
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isOrdonnanceOpen, setIsOrdonnanceOpen] = useState(false);
+  const [isTimeUpModalOpen, setIsTimeUpModalOpen] = useState(false);
   const [useLiveBackend, setUseLiveBackend] = useState(false);
   const [backendUrl] = useState('http://localhost:8000/api/v1/chat/message');
 
+  // ECOS Station 8-minute timer (480 seconds)
+  const [timerSeconds, setTimerSeconds] = useState(480);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+
   const [sessions, setSessions] = useState<ConsultationSession[]>(initialSessions);
   const [currentSessionId, setCurrentSessionId] = useState<string>('hajja-fatima');
+
+  // Timer countdown hook with automatic Pop-up when timer ends
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (isTimerRunning && timerSeconds > 0) {
+      interval = setInterval(() => {
+        setTimerSeconds((prev) => {
+          if (prev <= 1) {
+            setIsTimerRunning(false);
+            setIsTimeUpModalOpen(true); // Automatic pop-up when timer ends!
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isTimerRunning, timerSeconds]);
 
   // Find active session
   const activeSession = sessions.find((s) => s.id === currentSessionId);
@@ -66,12 +95,26 @@ export default function ConsultationPage() {
   }));
 
   // Handlers
+  const handleEnterRoom = () => {
+    setStationView('room');
+    setIsTimerRunning(true);
+  };
+
+  const handleReturnToDoor = () => {
+    setStationView('door');
+  };
+
   const handleSelectSession = (sessionId: string) => {
     setCurrentSessionId(sessionId);
+    setStationView('door'); // Return to Briefing for newly selected session
+    setTimerSeconds(480);
+    setIsTimerRunning(false);
+    setIsTimeUpModalOpen(false);
   };
 
   const handleNewConsultation = () => {
     setCurrentSessionId('new');
+    setStationView('door');
   };
 
   const handleDeleteSession = (sessionId: string) => {
@@ -104,8 +147,10 @@ export default function ConsultationPage() {
         {
           id: `msg-${Date.now()}`,
           role: 'patient',
-          content: `Salam a si l'tbib. ${preset.complaint}...`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          content: preset.dialect === 'french'
+            ? `Bonjour Docteur. ${preset.complaint}...`
+            : `Salam a si l'tbib. ${preset.complaint}...`,
+          timestamp: '08:00',
         },
       ],
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -113,6 +158,10 @@ export default function ConsultationPage() {
 
     setSessions((prev) => [newSession, ...prev]);
     setCurrentSessionId(newSessionId);
+    setStationView('door');
+    setTimerSeconds(480);
+    setIsTimerRunning(false);
+    setIsTimeUpModalOpen(false);
   };
 
   const handleCreateCustomCase = (profile: PatientProfile, title: string) => {
@@ -124,8 +173,10 @@ export default function ConsultationPage() {
         {
           id: `msg-${Date.now()}`,
           role: 'patient',
-          content: `Salam a si l'tbib. ${profile.chiefComplaint}...`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          content: profile.dialect === 'french'
+            ? `Bonjour Docteur. ${profile.chiefComplaint}...`
+            : `Salam a si l'tbib. ${profile.chiefComplaint}...`,
+          timestamp: '08:00',
         },
       ],
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -133,9 +184,13 @@ export default function ConsultationPage() {
 
     setSessions((prev) => [newSession, ...prev]);
     setCurrentSessionId(profile.sessionId);
+    setStationView('door');
+    setTimerSeconds(480);
+    setIsTimerRunning(false);
+    setIsTimeUpModalOpen(false);
   };
 
-  const handleSelectDialect = (dialect: Dialect) => {
+  const handleUpdateDialect = (dialect: Dialect) => {
     if (!activeSession) return;
     setSessions((prev) =>
       prev.map((s) =>
@@ -146,9 +201,16 @@ export default function ConsultationPage() {
     );
   };
 
+  const handleAddExtraTime = (extraSeconds: number) => {
+    setTimerSeconds((prev) => prev + extraSeconds);
+    setIsTimerRunning(true);
+    setIsTimeUpModalOpen(false);
+  };
+
   return (
-    <div className="h-screen w-screen bg-slate-950 text-slate-100 flex overflow-hidden font-sans select-none">
-      {/* 1. Claude-Style Sidebar with Dynamic Consultation Buttons */}
+    <div className="h-screen w-screen flex overflow-hidden font-sans select-none transition-colors duration-300 bg-gradient-to-br from-[#EEF2FF] via-[#F8F9FE] to-[#FFF1F2] dark:from-[#0B0F19] dark:via-[#0F172A] dark:to-[#0A0D14] text-slate-800 dark:text-slate-100">
+      
+      {/* 1. Collapsible Sidebar */}
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
@@ -159,86 +221,105 @@ export default function ConsultationPage() {
         onNewConsultation={handleNewConsultation}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
         currentDialect={activeSession ? activeSession.patient.dialect : 'darija'}
-        onSelectDialect={handleSelectDialect}
+        onSelectDialect={handleUpdateDialect}
       />
 
       {/* 2. Main Workspace */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden relative">
-        {/* Fixed Top Header */}
+        
+        {/* Persistent Top Header with Theme Switcher, Timer and View Nav ("Briefing" / "Dans la Salle") */}
         <Header
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          isSidebarOpen={isSidebarOpen}
-          showVitalsPanel={showVitalsPanel}
-          onToggleVitalsPanel={() => setShowVitalsPanel(!showVitalsPanel)}
-          patientName={activeSession ? activeSession.patient.patientName : 'Nouvelle Consultation'}
+          currentView={stationView}
+          onChangeView={setStationView}
+          patientName={activeSession ? activeSession.patient.patientName : 'Nouvelle Station'}
+          timerSeconds={timerSeconds}
+          isTimerRunning={isTimerRunning}
           useLiveBackend={useLiveBackend}
           onToggleBackendMode={() => setUseLiveBackend(!useLiveBackend)}
+          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          isSidebarOpen={isSidebarOpen}
+          onTimerClick={() => {
+            if (timerSeconds === 0) {
+              setIsTimeUpModalOpen(true);
+            }
+          }}
         />
 
-        {/* Dynamic Body */}
+        {/* Dynamic Station Body */}
         {currentSessionId === 'new' || !activeSession ? (
           <NewConsultationView
             onStartPreset={handleStartPreset}
             onOpenCreateModal={() => setIsCreateModalOpen(true)}
           />
+        ) : stationView === 'door' ? (
+          /* Milestone 1 Page 1: "Briefing" (Pas de Porte) */
+          <DoorBriefingView
+            patient={activeSession.patient}
+            onEnterRoom={handleEnterRoom}
+          />
         ) : (
-          <div className="flex-1 flex overflow-hidden">
-            {/* Collapsible / Scrollable Dossier Clinique */}
-            {showVitalsPanel && (
-              <div className="w-80 md:w-96 border-r border-slate-800 bg-slate-900/40 overflow-y-auto p-4 space-y-4 shrink-0 hidden lg:block">
-                <VitalsCard patient={activeSession.patient} />
+          /* Milestone 1 Page 2: "Dans la Salle" (3-Zone Suite: Left 25%, Center 50%, Right 25%) */
+          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden">
+            
+            {/* Zone 1: Left (25%) - Patient identity, live vitals monitor, Darija badge */}
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/60 dark:border-slate-800/80 overflow-y-auto">
+              <PatientIdentityPanel
+                patient={activeSession.patient}
+                onReturnToDoor={handleReturnToDoor}
+                onSelectDialect={handleUpdateDialect}
+              />
+            </div>
 
-                {/* ECOS History-Taking Checklist */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-indigo-400" />
-                      Grille ECOS (Anamnèse)
-                    </h3>
-                    <span className="text-[11px] text-slate-400 font-mono">/20 pts</span>
-                  </div>
-
-                  <ul className="space-y-2 text-xs text-slate-300">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>Recherche céphalées occipitales</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      <span>Antécédents HTA personnelle</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                      <span>Arrêt intempestif du traitement</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-slate-600 shrink-0 mt-0.5" />
-                      <span>Écart de régime sans sel</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Conversation Area with Fixed Input and Independent Scroll */}
-            <div className="flex-1 h-full min-w-0 overflow-hidden">
-              <ChatBox
-                key={activeSession.id}
+            {/* Zone 2: Center (50%) - Speech transcript stream with real-time SSE tokens, soft pill message bubbles, Darija/French switch, rounded-full input */}
+            <div className="w-full lg:w-1/2 h-full min-w-0 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/60 dark:border-slate-800/80">
+              <ConsultationStream
+                key={`${activeSession.id}-${activeSession.patient.dialect}`}
                 patient={activeSession.patient}
                 useLiveBackend={useLiveBackend}
                 backendUrl={backendUrl}
+                onUpdateDialect={handleUpdateDialect}
               />
             </div>
+
+            {/* Zone 3: Right (25%) - "Brouillon d'Examen" auto-saving scratchpad with button [ Rédiger l'Ordonnance ➔ ] */}
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto">
+              <ScratchpadPanel
+                onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
+              />
+            </div>
+
           </div>
         )}
+
       </div>
 
-      {/* 3. Create Case Modal (Opens from "+ Ajouter un Patient Personnalisé") */}
+      {/* 3. Create Case Modal */}
       <CreateCaseModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onCreateCase={handleCreateCustomCase}
       />
+
+      {/* 4. Ordonnance Modal */}
+      {activeSession && (
+        <OrdonnanceModal
+          isOpen={isOrdonnanceOpen}
+          onClose={() => setIsOrdonnanceOpen(false)}
+          patient={activeSession.patient}
+        />
+      )}
+
+      {/* 5. Pop-up Modal when 8:00 Timer Ends */}
+      {activeSession && (
+        <TimeUpModal
+          isOpen={isTimeUpModalOpen}
+          onClose={() => setIsTimeUpModalOpen(false)}
+          onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
+          onAddExtraTime={handleAddExtraTime}
+          patient={activeSession.patient}
+        />
+      )}
+
     </div>
   );
 }

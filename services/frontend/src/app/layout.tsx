@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { ThemeProvider } from "@/context/ThemeContext";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -14,8 +15,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Virtual ECOS — Simulation Clinique Multilingue",
-  description: "Plateforme distribuée de simulation clinique pour étudiants en médecine au Maroc (Darija, Tashlhit, Français)",
+  title: "Virtual ECOS — Simulation Clinique Multilingue (Comfy Clinical)",
+  description: "Plateforme distribuée de simulation clinique ECOS pour étudiants en médecine au Maroc (Darija, Tashlhit, Français)",
 };
 
 export default function RootLayout({
@@ -24,11 +25,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="fr" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen transition-colors duration-300 selection:bg-[#0F172A] selection:text-white dark:selection:bg-emerald-400 dark:selection:text-slate-950`}
       >
-        {children}
+        <ThemeProvider>
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );
