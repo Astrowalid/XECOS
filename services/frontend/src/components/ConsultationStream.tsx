@@ -242,9 +242,15 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
 
         {/* Live Audio / Realtime Token Stream Indicator */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/40 text-[11px] font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>SSE Stream Ready</span>
+          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${
+            useLiveBackend
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+              : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800'
+          }`}>
+            <span className={`w-2 h-2 rounded-full ${isStreaming ? 'animate-ping' : 'animate-pulse'} ${
+              useLiveBackend ? 'bg-emerald-500' : 'bg-indigo-500'
+            }`} />
+            <span>{useLiveBackend ? 'Live FastAPI Gateway (:8000)' : 'Mock SSE Mode'}</span>
           </div>
         </div>
 

@@ -51,7 +51,7 @@ export default function ClinicalStationPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isOrdonnanceOpen, setIsOrdonnanceOpen] = useState(false);
   const [isTimeUpModalOpen, setIsTimeUpModalOpen] = useState(false);
-  const [useLiveBackend, setUseLiveBackend] = useState(false);
+  const [useLiveBackend, setUseLiveBackend] = useState(true);
   const [backendUrl] = useState('http://localhost:8000/api/v1/chat/message');
 
   // ECOS Station 8-minute timer (480 seconds)

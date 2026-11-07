@@ -13,24 +13,63 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/chat", tags=["Consultation Chat"])
 
-# Realistic Moroccan Darija mock tokens for Hajja Fatima consultation (fallback when Ollama is offline)
-MOCK_DARIJA_TOKENS = [
-    "Salam ",
-    "a ",
-    "si ",
-    "l'tbib, ",
-    "kayderni ",
-    "rasi ",
-    "bzaf ",
-    "men ",
-    "lbarah, ",
-    "w ",
-    "hessit ",
-    "b ",
-    "dwekh ",
-    "mlli ",
-    "waqaft.",
-]
+# Realistic Moroccan Darija & French clinical mock responses (smart fallback when Ollama LLM is offline)
+MOCK_PATIENT_RESPONSES = {
+    "darija": [
+        "Salam a si l'tbib, kayderni rasi bzaf men l-lor w kan7ess b dwekh melli kanwaqaf.",
+        "3ndi tansion men chi 5 snin a si tbib, walakin had lyamat melli sala lia dwa ma chritoch.",
+        "Mchit l wa7ed l-3ers f had l-weekend w klit l-pastilla w tajine melle7 bzaf.",
+        "La l7amdullah, galbi mezyan ma kayn diqa ma kayn t9ol f yeddya wla f rejliya.",
+        "Rasi kayzde7 3lia bzaf a si tbib, khousousan f sba7 melli kanfiq.",
+        "Dwa dyal tansion kent kanakhdo kola sba7, walakin guelt safi bkit mezyana w 7bsto.",
+        "Kanhder m3ak w rasi ghadi iterge3, wach ghadi t3tini chi dwa ihedden had sda3?",
+    ],
+    "french": [
+        "Bonjour Docteur, j'ai de violents maux de tête à l'arrière du crâne et des vertiges quand je me lève.",
+        "Je suis hypertendue depuis 5 ans, mais j'ai manqué de comprimés il y a quelques jours et je ne les ai pas renouvelés.",
+        "J'étais à un mariage de famille ce week-end et j'ai mangé des plats très salés et copieux.",
+        "Non heureusement, je n'ai pas de douleur dans la poitrine ni d'essoufflement ou de faiblesse.",
+        "Mes céphalées pulsent surtout le matin au réveil avec des sensations de bourdonnement.",
+        "Est-ce que ma tension est trop haute Docteur ? Aidez-moi s'il vous plaît.",
+    ],
+}
+
+
+def get_mock_tokens(message: str, dialect: str, history_len: int) -> list[str]:
+    """Select intelligent dynamic response based on question keywords or dialogue turn."""
+    lang = "french" if dialect.lower() == "french" else "darija"
+    responses = MOCK_PATIENT_RESPONSES.get(lang, MOCK_PATIENT_RESPONSES["darija"])
+    msg = message.lower()
+
+    if lang == "darija":
+        if any(w in msg for w in ["dwa", "traitement", "tasyo", "tansion", "kynat", "pharmacie"]):
+            selected = responses[1]  # About medication
+        elif any(w in msg for w in ["makla", "salé", "melha", "wedding", "3ers", "regime", "kool"]):
+            selected = selected = responses[2]  # About salt/diet
+        elif any(w in msg for w in ["galb", "diqa", "t9ol", "yed", "sder", "poitrine"]):
+            selected = responses[3]  # Negative signs (chest pain, shortness of breath)
+        elif any(w in msg for w in ["fin", "blasa", "chkel", "zde7", "kayderrek"]):
+            selected = responses[4]  # Location of pain
+        else:
+            turn_idx = history_len % len(responses)
+            selected = responses[turn_idx]
+    else:
+        if any(w in msg for w in ["medicament", "traitement", "tension", "ordonnance", "comprime"]):
+            selected = responses[1]
+        elif any(w in msg for w in ["sel", "mange", "repas", "mariage", "nourriture"]):
+            selected = responses[2]
+        elif any(w in msg for w in ["coeur", "poitrine", "bras", "souffle", "respiration"]):
+            selected = responses[3]
+        else:
+            turn_idx = history_len % len(responses)
+            selected = responses[turn_idx]
+
+    # Split into realistic tokens with spaces
+    words = selected.split(" ")
+    tokens = [w + " " for w in words[:-1]]
+    if words:
+        tokens.append(words[-1])
+    return tokens
 
 
 def load_system_prompt(dialect: str = "darija") -> str:
@@ -112,8 +151,9 @@ async def stream_chat_response(
         # If Ollama was offline or returned 0 tokens, stream mock tokens
         if used_mock_fallback or not accumulated_response:
             accumulated_response.clear()
-            total = len(MOCK_DARIJA_TOKENS)
-            for idx, token in enumerate(MOCK_DARIJA_TOKENS):
+            mock_tokens = get_mock_tokens(user_message, dialect, len(history))
+            total = len(mock_tokens)
+            for idx, token in enumerate(mock_tokens):
                 accumulated_response.append(token)
                 is_last = idx == total - 1
                 chunk_payload = json.dumps({"token": token, "done": is_last})

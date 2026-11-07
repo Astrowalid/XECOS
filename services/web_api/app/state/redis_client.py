@@ -19,24 +19,33 @@ class RedisSessionManager:
         self.redis: aioredis.Redis | None = None
 
     async def connect(self) -> None:
-        """Initialize connection pool to redis_state:6379."""
+        """Initialize connection pool to redis_state:6379, with fallback to in-memory FakeRedis."""
         logger.info(
             "Connecting to Redis at %s:%s (DB %s)",
             settings.REDIS_HOST,
             settings.REDIS_PORT,
             settings.REDIS_DB,
         )
-        self.redis = aioredis.Redis(
-            host=settings.REDIS_HOST,
-            port=settings.REDIS_PORT,
-            db=settings.REDIS_DB,
-            password=settings.REDIS_PASSWORD,
-            decode_responses=True,
-            socket_timeout=5.0,
-            socket_connect_timeout=5.0,
-        )
-        await self.redis.ping()
-        logger.info("Successfully connected to redis_state.")
+        try:
+            self.redis = aioredis.Redis(
+                host=settings.REDIS_HOST,
+                port=settings.REDIS_PORT,
+                db=settings.REDIS_DB,
+                password=settings.REDIS_PASSWORD,
+                decode_responses=True,
+                socket_timeout=1.0,
+                socket_connect_timeout=1.0,
+            )
+            await self.redis.ping()
+            logger.info("Successfully connected to redis_state.")
+        except Exception as exc:
+            logger.warning("Could not reach real Redis (%s). Initializing in-memory FakeRedis for local development.", exc)
+            try:
+                import fakeredis.aioredis as fake_aioredis
+                self.redis = fake_aioredis.FakeRedis(decode_responses=True)
+                logger.info("FakeRedis in-memory store initialized successfully.")
+            except ImportError:
+                raise exc
 
     async def disconnect(self) -> None:
         """Close connection pool gracefully."""
