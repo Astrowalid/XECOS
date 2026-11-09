@@ -17,8 +17,10 @@ secrets/
 credentials/
 id_rsa*
 
-# ------------------------------------------------------------------------------
-# 2. Python & LLM Engine (Dev 3 & Dev 2)
+# Documentation, Large PDFs & Datasets
+ECOS-books/
+*.pdf
+
 # ------------------------------------------------------------------------------
 __pycache__/
 *.py[cod]
