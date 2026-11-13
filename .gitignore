@@ -19,6 +19,7 @@ id_rsa*
 
 # Documentation, Large PDFs & Datasets
 ECOS-books/
+report/
 *.pdf
 
 # ------------------------------------------------------------------------------
