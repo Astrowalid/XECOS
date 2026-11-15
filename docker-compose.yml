@@ -15,6 +15,26 @@ services:
       timeout: 3s
       retries: 5
 
+  task_queue:
+    image: rabbitmq:3-management-alpine
+    container_name: task_queue
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - xecos_network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   web_api_1:
     build:
       context: .
@@ -22,18 +42,72 @@ services:
     container_name: web_api_1
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "8001:8000"
     environment:
-      - REDIS_HOST=redis_state
-      - REDIS_PORT=6379
-      - OLLAMA_HOST=http://llm_worker_1:11434
       - SERVICE_NAME=web_api_1
       - LOG_LEVEL=info
+      - REDIS_HOST=redis_state
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=task_queue
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_QUEUE=ordonnance_jobs
+      - AI_DISPATCHER_URL=http://ai_dispatcher:5000
+      - OLLAMA_NODE_A_URL=http://llm_worker_1:11434
     depends_on:
       redis_state:
         condition: service_healthy
+      task_queue:
+        condition: service_healthy
     extra_hosts:
       - "llm_worker_1:host-gateway"
+      - "ai_dispatcher:host-gateway"
+    networks:
+      - xecos_network
+
+  web_api_2:
+    build:
+      context: .
+      dockerfile: services/web_api/Dockerfile
+    container_name: web_api_2
+    restart: unless-stopped
+    ports:
+      - "8002:8000"
+    environment:
+      - SERVICE_NAME=web_api_2
+      - LOG_LEVEL=info
+      - REDIS_HOST=redis_state
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=task_queue
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_QUEUE=ordonnance_jobs
+      - AI_DISPATCHER_URL=http://ai_dispatcher:5000
+      - OLLAMA_NODE_A_URL=http://llm_worker_1:11434
+    depends_on:
+      redis_state:
+        condition: service_healthy
+      task_queue:
+        condition: service_healthy
+    extra_hosts:
+      - "llm_worker_1:host-gateway"
+      - "ai_dispatcher:host-gateway"
+    networks:
+      - xecos_network
+
+  nginx_gateway:
+    image: nginx:1.25-alpine
+    container_name: nginx_gateway
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./services/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web_api_1
+      - web_api_2
     networks:
       - xecos_network
 
@@ -44,3 +118,4 @@ networks:
 
 volumes:
   redis_data:
+  rabbitmq_data:
