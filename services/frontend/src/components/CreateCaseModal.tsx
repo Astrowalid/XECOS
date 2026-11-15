@@ -51,44 +51,44 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#121826] border border-white/80 dark:border-slate-800 rounded-[28px] w-full max-w-lg shadow-[0_20px_50px_rgba(0,0,0,0.1)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col">
         {/* Modal Header */}
-        <div className="p-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/40">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#0F172A] text-white flex items-center justify-center font-bold">
-              <UserPlus className="w-5 h-5 text-emerald-400" />
+            <div className="w-9 h-9 rounded-lg bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center border border-slate-700/50">
+              <UserPlus className="w-4 h-4 text-cyan-400" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Nouveau Cas Clinique ECOS</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">Nouveau Cas Clinique ECOS</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Ajouter un patient standardisé personnalisé</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-2xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
+        <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto max-h-[75vh]">
           {/* Patient Name & Age */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2 space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Nom du Patient</label>
+            <div className="col-span-2 space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">Nom du Patient</label>
               <input
                 type="text"
                 required
                 value={patientName}
                 onChange={(e) => setPatientName(e.target.value)}
                 placeholder="ex: Hajja Fatima"
-                className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-[#0F172A] dark:focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
+                className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-slate-500 dark:focus:border-cyan-500 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Âge</label>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">Âge</label>
               <input
                 type="number"
                 min="1"
@@ -96,14 +96,14 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
                 required
                 value={patientAge}
                 onChange={(e) => setPatientAge(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-[#0F172A] dark:focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
+                className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-slate-500 dark:focus:border-cyan-500 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
               />
             </div>
           </div>
 
           {/* Chief Complaint */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Plainte Principale (Anamnèse)
             </label>
             <textarea
@@ -112,13 +112,13 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
               value={chiefComplaint}
               onChange={(e) => setChiefComplaint(e.target.value)}
               placeholder="ex: Céphalées occipitales et vertiges rotatoires..."
-              className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-[#0F172A] dark:focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none resize-none transition-all"
+              className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-slate-500 dark:focus:border-cyan-500 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none resize-none transition-all"
             />
           </div>
 
           {/* Hidden Pathology */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center justify-between">
               <span>Diagnostic Retenu</span>
               <span className="text-[10px] text-slate-400 font-normal">Pour évaluation</span>
             </label>
@@ -127,14 +127,14 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
               value={hiddenPathology}
               onChange={(e) => setHiddenPathology(e.target.value)}
               placeholder="ex: Hypertension artérielle décompensée"
-              className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-[#0F172A] dark:focus:border-emerald-500 rounded-2xl px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
+              className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 focus:border-slate-500 dark:focus:border-cyan-500 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none transition-all"
             />
           </div>
 
           {/* Dialect */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Languages className="w-3.5 h-3.5 text-indigo-500" />
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <Languages className="w-3.5 h-3.5 text-slate-500" />
               <span>Dialecte</span>
             </label>
             <div className="grid grid-cols-4 gap-2">
@@ -143,10 +143,10 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
                   type="button"
                   key={d}
                   onClick={() => setDialect(d)}
-                  className={`text-xs py-2 px-2 rounded-2xl capitalize font-semibold border text-center transition-all ${
+                  className={`text-xs py-1.5 px-2 rounded-lg capitalize font-medium border text-center transition-all active:scale-[0.98] ${
                     dialect === d
-                      ? 'bg-[#0F172A] text-white border-slate-700 shadow-sm'
-                      : 'bg-slate-50 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 font-semibold shadow-xs'
+                      : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {d}
@@ -156,9 +156,9 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
           </div>
 
           {/* Vitals Grid */}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-emerald-500" />
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Constantes Vitales</span>
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -169,7 +169,7 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
                   value={bloodPressure}
                   onChange={(e) => setBloodPressure(e.target.value)}
                   placeholder="165/95 mmHg"
-                  className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#0F172A]"
+                  className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-slate-500"
                 />
               </div>
               <div className="space-y-1">
@@ -179,26 +179,26 @@ export const CreateCaseModal: React.FC<CreateCaseModalProps> = ({
                   value={heartRate}
                   onChange={(e) => setHeartRate(e.target.value)}
                   placeholder="88"
-                  className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-2xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#0F172A]"
+                  className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-slate-500"
                 />
               </div>
             </div>
           </div>
 
           {/* Submit Buttons */}
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800/80">
+          <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-2xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-2xl text-xs font-bold bg-[#0F172A] hover:bg-[#1E293B] text-white shadow-xl shadow-slate-900/20 transition-all flex items-center gap-2"
+              className="px-4 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 border border-slate-800 dark:border-slate-200 shadow-xs transition-all active:scale-[0.98] flex items-center gap-2"
             >
-              <Stethoscope className="w-4 h-4 text-emerald-400" />
+              <Stethoscope className="w-3.5 h-3.5 text-cyan-400 dark:text-cyan-600" />
               <span>Créer la Station</span>
             </button>
           </div>
