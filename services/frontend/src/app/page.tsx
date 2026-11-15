@@ -208,7 +208,7 @@ export default function ClinicalStationPage() {
   };
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden font-sans select-none transition-colors duration-300 bg-gradient-to-br from-[#EEF2FF] via-[#F8F9FE] to-[#FFF1F2] dark:from-[#0B0F19] dark:via-[#0F172A] dark:to-[#0A0D14] text-slate-800 dark:text-slate-100">
+    <div className="h-screen w-screen flex overflow-hidden font-sans select-none transition-colors duration-200 bg-slate-50 dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100">
       
       {/* 1. Collapsible Sidebar */}
       <Sidebar
@@ -259,10 +259,10 @@ export default function ClinicalStationPage() {
           />
         ) : (
           /* Milestone 1 Page 2: "Dans la Salle" (3-Zone Suite: Left 25%, Center 50%, Right 25%) */
-          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden">
+          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
             
             {/* Zone 1: Left (25%) - Patient identity, live vitals monitor, Darija badge */}
-            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/60 dark:border-slate-800/80 overflow-y-auto">
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto bg-white/70 dark:bg-[#0D131F]/60">
               <PatientIdentityPanel
                 patient={activeSession.patient}
                 onReturnToDoor={handleReturnToDoor}
@@ -270,8 +270,8 @@ export default function ClinicalStationPage() {
               />
             </div>
 
-            {/* Zone 2: Center (50%) - Speech transcript stream with real-time SSE tokens, soft pill message bubbles, Darija/French switch, rounded-full input */}
-            <div className="w-full lg:w-1/2 h-full min-w-0 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/60 dark:border-slate-800/80">
+            {/* Zone 2: Center (50%) - Speech transcript stream with real-time SSE tokens */}
+            <div className="w-full lg:w-1/2 h-full min-w-0 flex flex-col overflow-hidden bg-slate-50/50 dark:bg-[#0B0F19]">
               <ConsultationStream
                 key={`${activeSession.id}-${activeSession.patient.dialect}`}
                 patient={activeSession.patient}
@@ -281,8 +281,8 @@ export default function ClinicalStationPage() {
               />
             </div>
 
-            {/* Zone 3: Right (25%) - "Brouillon d'Examen" auto-saving scratchpad with button [ Rédiger l'Ordonnance ➔ ] */}
-            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto">
+            {/* Zone 3: Right (25%) - "Brouillon d'Examen" auto-saving scratchpad */}
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto bg-white/70 dark:bg-[#0D131F]/60">
               <ScratchpadPanel
                 onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
               />
