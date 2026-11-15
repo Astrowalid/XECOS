@@ -11,7 +11,8 @@ import { OrdonnanceModal } from '@/components/OrdonnanceModal';
 import { TimeUpModal } from '@/components/TimeUpModal';
 import { NewConsultationView, PresetPatient } from '@/components/NewConsultationView';
 import { CreateCaseModal } from '@/components/CreateCaseModal';
-import { ConsultationSession, PatientProfile, Dialect, StationView } from '@/types/clinical';
+import { ScorecardModal } from '@/components/ScorecardModal';
+import { ConsultationSession, PatientProfile, Dialect, StationView, EcosScorecard } from '@/types/clinical';
 
 const initialHajjaFatima: PatientProfile = {
   sessionId: 'test-session-123',
@@ -51,6 +52,8 @@ export default function ClinicalStationPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isOrdonnanceOpen, setIsOrdonnanceOpen] = useState(false);
   const [isTimeUpModalOpen, setIsTimeUpModalOpen] = useState(false);
+  const [isScorecardOpen, setIsScorecardOpen] = useState(false);
+  const [activeScorecard, setActiveScorecard] = useState<EcosScorecard | null>(null);
   const [useLiveBackend, setUseLiveBackend] = useState(true);
   const [backendUrl] = useState('http://localhost:8000/api/v1/chat/message');
 
@@ -208,7 +211,7 @@ export default function ClinicalStationPage() {
   };
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden font-sans select-none transition-colors duration-200 bg-slate-50 dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100">
+    <div className="h-screen w-screen flex overflow-hidden font-sans select-none transition-colors duration-300 bg-gradient-to-br from-[#ECFEFF] via-[#F8FAFC] to-[#EFF6FF] dark:from-[#060D17] dark:via-[#0B132B] dark:to-[#0F172A] text-slate-800 dark:text-slate-100">
       
       {/* 1. Collapsible Sidebar */}
       <Sidebar
@@ -259,10 +262,10 @@ export default function ClinicalStationPage() {
           />
         ) : (
           /* Milestone 1 Page 2: "Dans la Salle" (3-Zone Suite: Left 25%, Center 50%, Right 25%) */
-          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden">
             
             {/* Zone 1: Left (25%) - Patient identity, live vitals monitor, Darija badge */}
-            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto bg-white/70 dark:bg-[#0D131F]/60">
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/90 overflow-y-auto">
               <PatientIdentityPanel
                 patient={activeSession.patient}
                 onReturnToDoor={handleReturnToDoor}
@@ -270,8 +273,8 @@ export default function ClinicalStationPage() {
               />
             </div>
 
-            {/* Zone 2: Center (50%) - Speech transcript stream with real-time SSE tokens */}
-            <div className="w-full lg:w-1/2 h-full min-w-0 flex flex-col overflow-hidden bg-slate-50/50 dark:bg-[#0B0F19]">
+            {/* Zone 2: Center (50%) - Speech transcript stream with real-time SSE tokens, soft pill message bubbles, Darija/French switch, rounded-full input */}
+            <div className="w-full lg:w-1/2 h-full min-w-0 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/90">
               <ConsultationStream
                 key={`${activeSession.id}-${activeSession.patient.dialect}`}
                 patient={activeSession.patient}
@@ -281,8 +284,8 @@ export default function ClinicalStationPage() {
               />
             </div>
 
-            {/* Zone 3: Right (25%) - "Brouillon d'Examen" auto-saving scratchpad */}
-            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto bg-white/70 dark:bg-[#0D131F]/60">
+            {/* Zone 3: Right (25%) - "Brouillon d'Examen" auto-saving scratchpad with button [ Rédiger l'Ordonnance ➔ ] */}
+            <div className="w-full lg:w-1/4 h-auto lg:h-full shrink-0 overflow-y-auto">
               <ScratchpadPanel
                 onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
               />
@@ -306,6 +309,10 @@ export default function ClinicalStationPage() {
           isOpen={isOrdonnanceOpen}
           onClose={() => setIsOrdonnanceOpen(false)}
           patient={activeSession.patient}
+          onViewScorecard={(scorecard) => {
+            setActiveScorecard(scorecard);
+            setIsScorecardOpen(true);
+          }}
         />
       )}
 
@@ -319,6 +326,18 @@ export default function ClinicalStationPage() {
           patient={activeSession.patient}
         />
       )}
+
+      {/* 6. Scorecard Modal (M2 Dev 1 Task 1.3) */}
+      <ScorecardModal
+        isOpen={isScorecardOpen}
+        onClose={() => setIsScorecardOpen(false)}
+        scorecard={activeScorecard}
+        onRestartStation={() => {
+          setStationView('door');
+          setTimerSeconds(480);
+          setIsTimerRunning(false);
+        }}
+      />
 
     </div>
   );
