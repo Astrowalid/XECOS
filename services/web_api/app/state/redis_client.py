@@ -18,6 +18,18 @@ class RedisSessionManager:
     def __init__(self) -> None:
         self.redis: aioredis.Redis | None = None
 
+    @property
+    def client(self) -> aioredis.Redis | None:
+        return self.redis
+
+    async def update_patient_profile(self, session_id: str, fields: dict[str, Any]) -> None:
+        """Update specific fields in patient profile hash."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+        mapping = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in fields.items()}
+        key = self._profile_key(session_id)
+        await self.redis.hset(key, mapping=mapping)
+
     async def connect(self) -> None:
         """Initialize connection pool to redis_state:6379, with fallback to in-memory FakeRedis."""
         logger.info(

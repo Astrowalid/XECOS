@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import cases, chat, health
 from app.core.config import settings
 from app.state.redis_client import redis_manager
+from app.state.task_queue import task_queue_manager
 
 # Configure logging
 logging.basicConfig(
@@ -23,9 +24,15 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("Could not eagerly connect to Redis at startup: %s", exc)
 
+    try:
+        await task_queue_manager.connect()
+    except Exception as exc:
+        logger.warning("Could not eagerly connect to RabbitMQ at startup: %s", exc)
+
     yield
 
     logger.info("Shutting down %s...", settings.SERVICE_NAME)
+    await task_queue_manager.disconnect()
     await redis_manager.disconnect()
 
 
