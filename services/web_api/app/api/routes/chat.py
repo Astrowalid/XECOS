@@ -3,8 +3,10 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from pathlib import Path
+import httpx
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
+from app.core.config import settings
 from app.schemas.chat import ChatMessageRequest
 from app.state.redis_client import redis_manager
 from services.llm_engine.client import stream_patient_response
@@ -107,49 +109,82 @@ async def stream_chat_response(
     system_prompt: str,
     dialect: str = "darija",
 ) -> AsyncGenerator[str, None]:
-    """Stream patient tokens via SSE using stream_patient_response.
+    """Stream patient tokens via SSE from AI Dispatcher or local engine client.
 
-    Falls back gracefully to mock tokens if Ollama is offline or unreachable.
-    Persists completed assistant turn to Redis state upon stream completion.
+    1. Tries HTTP streaming to AI Dispatcher (http://ai_dispatcher:5000/api/v1/dispatch/chat).
+    2. Falls back to in-process stream_patient_response if Dispatcher is offline.
+    3. Falls back to mock tokens if all LLM sources are unavailable.
+    4. Persists completed assistant turn to Redis state upon stream completion.
     """
     accumulated_response: list[str] = []
     used_mock_fallback = False
+    dispatcher_success = False
 
     try:
-        prev_token: str | None = None
+        # Step A: Attempt intelligent routing via AI Dispatcher
+        dispatcher_url = f"{settings.AI_DISPATCHER_URL.rstrip('/')}/api/v1/dispatch/chat"
         try:
-            logger.info("Initiating inference stream for session %s (dialect: %s)", session_id, dialect)
-            generator = stream_patient_response(
-                user_message=user_message,
-                history=history,
-                system_prompt=system_prompt,
-                dialect=dialect,
-            )
-            async for token in generator:
-                accumulated_response.append(token)
+            logger.info("Routing consultation to AI Dispatcher at %s (session %s)", dispatcher_url, session_id)
+            dispatch_req = {
+                "session_id": session_id,
+                "message": user_message,
+                "history": history,
+                "system_prompt": system_prompt,
+                "dialect": dialect,
+            }
+            timeout = httpx.Timeout(connect=3.0, read=45.0, write=5.0, pool=5.0)
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                async with client.stream("POST", dispatcher_url, json=dispatch_req) as resp:
+                    if resp.status_code == 200:
+                        async for line in resp.aiter_lines():
+                            if line:
+                                yield f"{line}\n\n"
+                                if line.startswith("data: "):
+                                    try:
+                                        chunk = json.loads(line[6:].strip())
+                                        tok = chunk.get("token")
+                                        if tok:
+                                            accumulated_response.append(tok)
+                                    except Exception:
+                                        pass
+                        dispatcher_success = len(accumulated_response) > 0
+                    else:
+                        logger.warning("AI Dispatcher responded with HTTP %d, falling back...", resp.status_code)
+        except Exception as disp_err:
+            logger.info("AI Dispatcher unavailable (%s). Falling back to local engine client.", disp_err)
+
+        # Step B: If Dispatcher was unavailable or produced no tokens, fall back to direct stream_patient_response
+        if not dispatcher_success:
+            prev_token: str | None = None
+            try:
+                logger.info("Initiating direct engine stream for session %s (dialect: %s)", session_id, dialect)
+                generator = stream_patient_response(
+                    user_message=user_message,
+                    history=history,
+                    system_prompt=system_prompt,
+                    dialect=dialect,
+                )
+                async for token in generator:
+                    accumulated_response.append(token)
+                    if prev_token is not None:
+                        chunk_payload = json.dumps({"token": prev_token, "done": False})
+                        yield f"data: {chunk_payload}\n\n"
+                    prev_token = token
+
                 if prev_token is not None:
-                    chunk_payload = json.dumps({"token": prev_token, "done": False})
+                    chunk_payload = json.dumps({"token": prev_token, "done": True})
                     yield f"data: {chunk_payload}\n\n"
-                prev_token = token
 
-            if prev_token is not None:
-                chunk_payload = json.dumps({"token": prev_token, "done": True})
-                yield f"data: {chunk_payload}\n\n"
+            except Exception as exc:
+                logger.warning("Local engine client offline (%s). Falling back to mock tokens.", exc)
+                if not accumulated_response:
+                    used_mock_fallback = True
+                elif prev_token is not None:
+                    chunk_payload = json.dumps({"token": prev_token, "done": True})
+                    yield f"data: {chunk_payload}\n\n"
 
-        except Exception as exc:
-            logger.warning(
-                "Ollama inference service offline or unreachable (%s). Gracefully falling back to mock tokens.",
-                exc,
-            )
-            if not accumulated_response:
-                used_mock_fallback = True
-            elif prev_token is not None:
-                # If some tokens were already streamed, finalize gracefully
-                chunk_payload = json.dumps({"token": prev_token, "done": True})
-                yield f"data: {chunk_payload}\n\n"
-
-        # If Ollama was offline or returned 0 tokens, stream mock tokens
-        if used_mock_fallback or not accumulated_response:
+        # Step C: If all inference failed, stream mock tokens
+        if (not dispatcher_success and used_mock_fallback) or not accumulated_response:
             accumulated_response.clear()
             mock_tokens = get_mock_tokens(user_message, dialect, len(history))
             total = len(mock_tokens)
@@ -160,7 +195,7 @@ async def stream_chat_response(
                 yield f"data: {chunk_payload}\n\n"
                 await asyncio.sleep(0.04)
 
-        # Persist full assistant turn to Redis state
+        # Step D: Persist assistant turn to Redis state
         full_text = "".join(accumulated_response)
         await redis_manager.append_dialogue_turn(
             session_id=session_id,
@@ -168,9 +203,10 @@ async def stream_chat_response(
             content=full_text,
         )
         logger.info(
-            "Persisted assistant turn for session %s to Redis (%d chars, fallback=%s)",
+            "Persisted assistant turn for session %s to Redis (%d chars, dispatcher=%s, fallback=%s)",
             session_id,
             len(full_text),
+            dispatcher_success,
             used_mock_fallback,
         )
 
