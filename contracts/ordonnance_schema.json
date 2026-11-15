@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OrdonnanceSubmission",
+  "description": "Standardized clinical prescription and working diagnosis payload submitted by a medical student during an ECOS session",
+  "type": "object",
+  "required": [
+    "session_id",
+    "working_diagnosis",
+    "prescriptions"
+  ],
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "Unique session identifier for the clinical consultation"
+    },
+    "working_diagnosis": {
+      "type": "string",
+      "description": "Working clinical diagnosis formulated by the student"
+    },
+    "prescriptions": {
+      "type": "array",
+      "description": "List of prescribed pharmacological molecules and posology",
+      "items": {
+        "type": "object",
+        "required": [
+          "molecule",
+          "dosage"
+        ],
+        "properties": {
+          "molecule": {
+            "type": "string",
+            "description": "Name of the drug or molecule"
+          },
+          "dosage": {
+            "type": "string",
+            "description": "Dosage (e.g. 5 mg, 500 mg)"
+          },
+          "frequency": {
+            "type": "string",
+            "description": "Administration frequency (e.g. 1 comprimé par jour)"
+          },
+          "duration": {
+            "type": "string",
+            "description": "Treatment duration (e.g. 1 mois, 7 jours)"
+          }
+        }
+      }
+    },
+    "lifestyle_advice": {
+      "type": "string",
+      "description": "Non-pharmacological and hygienic-dietary recommendations"
+    },
+    "student_id": {
+      "type": "string",
+      "description": "Identifier of the student submitting the prescription"
+    }
+  }
+}
