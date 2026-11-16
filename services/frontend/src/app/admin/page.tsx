@@ -10,7 +10,6 @@ import {
   RefreshCw,
   ArrowLeft,
   Users,
-  Database,
   AlertTriangle,
   Radio,
   CheckCircle2,

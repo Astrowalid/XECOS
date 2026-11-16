@@ -4,14 +4,11 @@ import React from 'react';
 import { 
   X, 
   Award, 
-  CheckCircle2, 
-  AlertTriangle, 
   Stethoscope, 
   ClipboardCheck, 
   Share2, 
   RotateCcw,
   Sparkles,
-  TrendingUp,
   FileText
 } from 'lucide-react';
 import { EcosScorecard } from '@/types/clinical';
