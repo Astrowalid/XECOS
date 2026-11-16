@@ -9,18 +9,20 @@ import {
   HeartHandshake, 
   Send
 } from 'lucide-react';
-import { PatientProfile } from '@/types/clinical';
+import { PatientProfile, EcosScorecard } from '@/types/clinical';
 
 interface OrdonnanceModalProps {
   isOpen: boolean;
   onClose: () => void;
   patient: PatientProfile;
+  onViewScorecard?: (scorecard: EcosScorecard) => void;
 }
 
 export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
   isOpen,
   onClose,
   patient,
+  onViewScorecard,
 }) => {
   const [diagnosis, setDiagnosis] = useState(
     'Poussée hypertensive modérée (Grade 2) secondaire à une rupture thérapeutique'
@@ -39,10 +41,56 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
     e.preventDefault();
     setIsSubmitted(true);
     setTimeout(() => {
-      alert("✓ Ordonnance soumise avec succès ! Prête pour l'évaluation DMP RAG (Milestone 3).");
       setIsSubmitted(false);
       onClose();
-    }, 900);
+
+      if (onViewScorecard) {
+        const mockScorecard: EcosScorecard = {
+          sessionId: patient.sessionId || 'session-current',
+          patientName: patient.patientName,
+          studentId: 'EXT-2026-MED',
+          historyTakingScore: 18,
+          pharmacologicalScore: 17,
+          totalScore: 35,
+          percentage: 87.5,
+          status: 'EVALUATED',
+          evaluatorNotes: 'Excellente anamnèse ciblée. Bonne identification de la rupture thérapeutique et adaptation cohérente de la bithérapie.',
+          rubrics: [
+            {
+              category: 'Anamnèse (Histoire de la maladie)',
+              criterion: 'Exploration de la plainte principale et des céphalées matinales',
+              score: 5,
+              maxScore: 5,
+              feedback: 'Très bonne caractérisation de la céphalée en casque.',
+            },
+            {
+              category: 'Anamnèse (Observance)',
+              criterion: 'Recherche de l\'interruption du traitement antihypertenseur',
+              score: 5,
+              maxScore: 5,
+              feedback: 'Interruption liée au jeûne/rupture d\'approvisionnement bien mise en évidence.',
+            },
+            {
+              category: 'Pharmacologie & Ordonnance',
+              criterion: 'Choix de la bithérapie synergique (Amlodipine + IEC/ARA2)',
+              score: 9,
+              maxScore: 10,
+              feedback: 'Prescription conforme aux recommandations ESH/SMC 2024.',
+            },
+            {
+              category: 'Pharmacologie & Mesures Hygiéno-Diététiques',
+              criterion: 'Conseils diététiques (sel) et carnet d\'automesure',
+              score: 8,
+              maxScore: 10,
+              feedback: 'Règle des 3 et consignes diététiques claires fournies.',
+            },
+          ],
+        };
+        onViewScorecard(mockScorecard);
+      } else {
+        alert("✓ Ordonnance soumise avec succès ! Prête pour l'évaluation DMP RAG (Milestone 3).");
+      }
+    }, 800);
   };
 
   return (
