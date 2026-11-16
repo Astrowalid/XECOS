@@ -217,19 +217,19 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
                 <div
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-semibold shadow-md ${
                     isDoctor
-                      ? 'bg-emerald-600 text-slate-950 font-bold'
-                      : 'bg-indigo-600 text-white'
+                      ? 'bg-[#0F172A] text-white ring-1 ring-cyan-500/20'
+                      : 'bg-cyan-700 text-white'
                   }`}
                 >
-                  {isDoctor ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                  {isDoctor ? <User className="w-4 h-4 text-cyan-300" /> : <Bot className="w-4 h-4" />}
                 </div>
 
                 {/* Bubble Container */}
                 <div
                   className={`max-w-[85%] sm:max-w-[78%] rounded-2xl px-5 py-3.5 text-sm shadow-md transition-all ${
                     isDoctor
-                      ? 'bg-emerald-600/90 text-white rounded-tr-none'
-                      : 'bg-slate-900 border border-slate-800 text-slate-100 rounded-tl-none'
+                      ? 'bg-[#0F172A] text-white rounded-tr-none border border-slate-800'
+                      : 'bg-white dark:bg-[#0B132B] border border-cyan-100/70 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-tl-none'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4 mb-1.5 text-[11px] opacity-75">
@@ -242,7 +242,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
                   <p className="leading-relaxed whitespace-pre-wrap text-[13.5px]">
                     {msg.content}
                     {msg.streaming && (
-                      <span className="inline-block w-2 h-4 ml-1 bg-emerald-400 animate-pulse align-middle rounded-sm" />
+                      <span className="inline-block w-2 h-4 ml-1 bg-cyan-400 animate-pulse align-middle rounded-sm" />
                     )}
                   </p>
                 </div>
@@ -268,12 +268,12 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
       )}
 
       {/* Fixed Bottom Input Area (Never Moves When Scrolling) */}
-      <div className="shrink-0 bg-slate-950/95 border-t border-slate-800/80 p-3 md:p-4 z-20 backdrop-blur-md">
+      <div className="shrink-0 bg-white/80 dark:bg-[#0B132B]/95 border-t border-cyan-100/70 dark:border-slate-800/80 p-3 md:p-4 z-20 backdrop-blur-md">
         <div className="max-w-3xl mx-auto space-y-2.5">
           {/* Quick Clinical Suggestions Chips */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             <span className="shrink-0 flex items-center gap-1 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-              <Sparkles className="w-3 h-3 text-amber-400" />
+              <Sparkles className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
               Suggéré :
             </span>
             {quickQuestions.map((q, idx) => (
@@ -281,7 +281,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
                 key={idx}
                 onClick={() => handleSendMessage(q)}
                 disabled={isStreaming}
-                className="shrink-0 text-xs bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white px-3 py-1 rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-50"
+                className="shrink-0 text-xs bg-slate-100 dark:bg-slate-900 hover:bg-cyan-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-cyan-800 dark:hover:text-cyan-300 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-slate-700 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {q}
               </button>
@@ -289,7 +289,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
           </div>
 
           {/* Claude-Style Input Bar */}
-          <div className="relative bg-slate-900 border border-slate-700/80 focus-within:border-emerald-500 rounded-2xl p-2 transition-all shadow-xl">
+          <div className="relative bg-white dark:bg-[#101827] border border-slate-300 dark:border-slate-700/80 focus-within:border-cyan-600 dark:focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 rounded-2xl p-2 transition-all shadow-xl">
             <textarea
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
@@ -297,10 +297,10 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
               rows={2}
               placeholder="Posez votre question clinique en Darija ou Français... (Entrée pour envoyer, Maj+Entrée pour saut de ligne)"
               disabled={isStreaming}
-              className="w-full bg-transparent text-slate-100 placeholder-slate-500 text-sm focus:outline-none resize-none px-2 py-1 leading-relaxed disabled:opacity-50"
+              className="w-full bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none resize-none px-2 py-1 leading-relaxed disabled:opacity-50"
             />
 
-            <div className="flex items-center justify-between pt-1 px-1 text-[11px] text-slate-400">
+            <div className="flex items-center justify-between pt-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
               <span className="text-[10px] font-mono">
                 {useLiveBackend ? '● Live Gateway' : '○ Local Mock'}
               </span>
@@ -308,12 +308,12 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!inputMessage.trim() || isStreaming}
-                className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-600 text-slate-950 font-semibold px-4 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-md disabled:cursor-not-allowed"
+                className="bg-[#0F172A] hover:bg-[#1E293B] disabled:bg-slate-200 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 font-semibold px-4 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-md disabled:cursor-not-allowed ring-1 ring-cyan-500/30 cursor-pointer"
               >
                 {isStreaming ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
                 ) : (
-                  <Send className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <Send className="w-3.5 h-3.5 text-cyan-400 stroke-[2.5]" />
                 )}
                 <span className="text-xs">Envoyer</span>
               </button>
