@@ -107,13 +107,13 @@ export const VitalsCard: React.FC<VitalsCardProps> = ({ patient }) => {
           </div>
 
           {/* Oxygen Saturation */}
-          <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-3 flex flex-col justify-between">
+          <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
               <span>SpO₂</span>
               <Wind className="w-4 h-4 text-cyan-500" />
             </div>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-lg font-bold text-slate-900 dark:text-white font-mono">
+            <div className="mt-1.5 flex items-baseline justify-between">
+              <span className="text-base font-bold text-slate-900 dark:text-white font-mono tracking-tight">
                 {patient.vitals.oxygenSaturation} <span className="text-xs text-slate-400 font-normal">%</span>
               </span>
               <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
