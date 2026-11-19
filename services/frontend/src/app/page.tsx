@@ -55,7 +55,9 @@ export default function ClinicalStationPage() {
   const [isScorecardOpen, setIsScorecardOpen] = useState(false);
   const [activeScorecard, setActiveScorecard] = useState<EcosScorecard | null>(null);
   const [useLiveBackend, setUseLiveBackend] = useState(true);
-  const [backendUrl] = useState('http://localhost:8000/api/v1/chat/message');
+  const [backendUrl] = useState(
+    process.env.NEXT_PUBLIC_API_URL || 'http://localhost/api/v1/chat/message'
+  );
 
   // ECOS Station 8-minute timer (480 seconds)
   const [timerSeconds, setTimerSeconds] = useState(480);

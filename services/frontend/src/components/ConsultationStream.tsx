@@ -250,7 +250,7 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
             <span className={`w-1.5 h-1.5 rounded-full ${isStreaming ? 'animate-ping' : ''} ${
               useLiveBackend ? 'bg-emerald-500' : 'bg-slate-400'
             }`} />
-            <span>{useLiveBackend ? 'Live FastAPI Gateway (:8000)' : 'Mock SSE Mode'}</span>
+            <span>{useLiveBackend ? 'Live Nginx Gateway (:80)' : 'Mock SSE Mode'}</span>
           </div>
         </div>
 
