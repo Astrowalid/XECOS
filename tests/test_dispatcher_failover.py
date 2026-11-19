@@ -220,8 +220,29 @@ def run_verification_suite():
     assert "workers" in telemetry_data
     assert len(telemetry_data["workers"]) == 4
 
+    # --------------------------------------------------------------------------
+    # Step 5: Interactive Chaos Override (Admin Console API - Task 3.6)
+    # --------------------------------------------------------------------------
+    print(f"\n{BOLD}--> [Test 5/5] Testing Interactive Chaos Override API (/admin)...{RESET}")
+    from services.ai_dispatcher.dispatcher import override_worker_status, WorkerOverrideRequest
+
+    # Manually force llm_worker_3 offline
+    req_offline = WorkerOverrideRequest(status="offline")
+    override_res = asyncio.run(override_worker_status("llm_worker_3", req_offline))
+    assert override_res["status"] == "offline"
+    assert "llm_worker_3" not in override_res["active_workers"]
+    assert "llm_worker_backup" in override_res["active_workers"]
+    print(f"{GREEN}✓ Manual Chaos Override (OFFLINE) verified: Backup promoted instantly.{RESET}")
+
+    # Restore llm_worker_3 to healthy
+    req_healthy = WorkerOverrideRequest(status="healthy")
+    override_res = asyncio.run(override_worker_status("llm_worker_3", req_healthy))
+    assert override_res["status"] == "healthy"
+    assert "llm_worker_3" in override_res["active_workers"]
+    print(f"{GREEN}✓ Manual Chaos Override (RESTORE HEALTHY) verified: Fleet restored.{RESET}")
+
     print(f"\n{BOLD}{GREEN}========================================================================{RESET}")
-    print(f"{BOLD}{GREEN}   ★ ALL MILESTONE 2 AI SERVING TESTS PASSED! DEFINITION OF DONE MET ★   {RESET}")
+    print(f"{BOLD}{GREEN}   ★ ALL DEV 3 AI SERVING & CHAOS TESTS PASSED (100% GREEN) ★         {RESET}")
     print(f"{BOLD}{GREEN}========================================================================{RESET}\n")
 
 

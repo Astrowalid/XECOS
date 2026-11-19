@@ -71,6 +71,24 @@ services:
     networks:
       - xecos_network
 
+  llm_worker_3:
+    build:
+      context: .
+      dockerfile: services/llm_engine/Dockerfile
+    container_name: llm_worker_3
+    restart: unless-stopped
+    ports:
+      - "8013:8001"
+    env_file:
+      - .env
+    environment:
+      - WORKER_ID=llm_worker_3
+      - PORT=8001
+      - PROVIDER=groq
+      - LLM_MODEL=llama-3.3-70b-versatile
+    networks:
+      - xecos_network
+
   llm_worker_backup:
     build:
       context: .
@@ -78,7 +96,7 @@ services:
     container_name: llm_worker_backup
     restart: unless-stopped
     ports:
-      - "8013:8001"
+      - "8014:8001"
     env_file:
       - .env
     environment:
@@ -102,10 +120,11 @@ services:
       - LOG_LEVEL=info
       - ENABLE_HEALTH_MONITOR=true
       - HEALTH_CHECK_INTERVAL=5.0
-      - WORKER_URLS=http://llm_worker_1:8001,http://llm_worker_2:8001,http://llm_worker_backup:8001
+      - WORKER_URLS=http://llm_worker_1:8001,http://llm_worker_2:8001,http://llm_worker_3:8001,http://llm_worker_backup:8001
     depends_on:
       - llm_worker_1
       - llm_worker_2
+      - llm_worker_3
       - llm_worker_backup
     networks:
       - xecos_network

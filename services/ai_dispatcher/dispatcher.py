@@ -56,6 +56,7 @@ class WorkerNode:
         self.latency_ms = 0.0
         self.consecutive_failures = 0
         self.last_checked = 0.0
+        self.manual_override = False
 
     def to_dict(self) -> Dict:
         return {
@@ -68,6 +69,7 @@ class WorkerNode:
             "total_requests_served": self.total_requests_served,
             "latency_ms": round(self.latency_ms, 2),
             "is_backup": self.is_backup,
+            "manual_override": self.manual_override,
         }
 
 
@@ -128,8 +130,10 @@ class DispatcherRegistry:
                 worker.total_requests_served = data.get("total_requests_served", worker.total_requests_served)
 
                 # Hot Replacement state management:
-                # If backup, check whether any primary is degraded/offline
-                if worker.is_backup:
+                # If manual override is active, do not overwrite manual status
+                if worker.manual_override:
+                    pass
+                elif worker.is_backup:
                     primaries = [w for w in self.workers.values() if not w.is_backup]
                     primary_deficit = any(w.status != "healthy" for w in primaries)
                     worker.status = "healthy" if primary_deficit else "standby"
@@ -137,10 +141,12 @@ class DispatcherRegistry:
                     worker.status = "healthy"
             else:
                 worker.consecutive_failures += 1
-                worker.status = "degraded" if worker.consecutive_failures < 2 else "offline"
+                if not worker.manual_override:
+                    worker.status = "degraded" if worker.consecutive_failures < 2 else "offline"
         except Exception as exc:
             worker.consecutive_failures += 1
-            worker.status = "degraded" if worker.consecutive_failures < 2 else "offline"
+            if not worker.manual_override:
+                worker.status = "degraded" if worker.consecutive_failures < 2 else "offline"
             worker.latency_ms = 999.9
             logger.debug("Worker %s probe failed (%s): %s", worker.id, worker.url, exc)
 
@@ -284,6 +290,58 @@ async def cluster_telemetry():
         "workers": workers_list,
         "failovers_triggered": registry.failovers_triggered,
         "total_dispatched_requests": registry.total_dispatched_requests,
+    }
+
+
+class WorkerOverrideRequest(BaseModel):
+    status: str = Field(..., description="Target status: 'offline' or 'healthy'")
+
+
+@app.post("/api/dispatcher/workers/{worker_id}/override")
+async def override_worker_status(worker_id: str, req: WorkerOverrideRequest):
+    """
+    Interactive chaos override API for Dev 1's /admin console.
+    Manually toggles worker between 'offline' and 'healthy' (Contract D).
+    """
+    if worker_id not in registry.workers:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Worker '{worker_id}' not found in registry.",
+        )
+
+    target_status = req.status.lower().strip()
+    if target_status not in ("offline", "healthy"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Status must be 'offline' or 'healthy'.",
+        )
+
+    worker = registry.workers[worker_id]
+    worker.status = target_status
+    worker.manual_override = (target_status == "offline")
+
+    if target_status == "offline":
+        registry.failovers_triggered += 1
+        logger.warning("Manual chaos override: Worker '%s' marked OFFLINE.", worker_id)
+        # Hot-promote backup if primary worker went offline
+        backup_node = next((w for w in registry.workers.values() if w.is_backup), None)
+        if backup_node and not backup_node.manual_override:
+            backup_node.status = "healthy"
+    else:
+        logger.info("Manual chaos override: Worker '%s' restored to HEALTHY.", worker_id)
+        # Return backup to standby if all primaries are healthy
+        primaries = [w for w in registry.workers.values() if not w.is_backup]
+        if all(w.status == "healthy" for w in primaries):
+            backup_node = next((w for w in registry.workers.values() if w.is_backup), None)
+            if backup_node and not backup_node.manual_override:
+                backup_node.status = "standby"
+
+    active_workers = [w.id for w in registry.workers.values() if w.status == "healthy"]
+    return {
+        "worker_id": worker_id,
+        "status": target_status,
+        "failovers_triggered": registry.failovers_triggered,
+        "active_workers": active_workers,
     }
 
 
