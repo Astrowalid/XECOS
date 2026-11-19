@@ -88,7 +88,7 @@ def main():
     if args.prompt_file:
         prompt_path = Path(args.prompt_file)
     else:
-        prompt_name = "french_patient.txt" if args.dialect == "french" else "darija_patient.txt"
+        prompt_name = "hajja_fatima.txt"
         prompt_path = PROJECT_ROOT / "prompts" / prompt_name
 
     if args.message is None:

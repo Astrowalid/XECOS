@@ -74,30 +74,33 @@ def get_mock_tokens(message: str, dialect: str, history_len: int) -> list[str]:
     return tokens
 
 
-def load_system_prompt(dialect: str = "darija") -> str:
+def load_system_prompt(dialect: str = "darija", scenario_name: str = "hajja_fatima") -> str:
     """Load system prompt lock for the patient consultation."""
-    prompt_name = "french_patient.txt" if dialect.lower() == "french" else "darija_patient.txt"
+    prompt_names = [f"{scenario_name}.txt", "hajja_fatima.txt"]
 
-    candidate_paths = [
-        Path("prompts") / prompt_name,
-        Path("/app/prompts") / prompt_name,
-        Path(__file__).resolve().parent.parent.parent.parent.parent / "prompts" / prompt_name,
-        Path(__file__).resolve().parent.parent.parent.parent / "prompts" / prompt_name,
+    candidate_dirs = [
+        Path("prompts"),
+        Path("/app/prompts"),
+        Path(__file__).resolve().parent.parent.parent.parent.parent / "prompts",
+        Path(__file__).resolve().parent.parent.parent.parent / "prompts",
     ]
-    for p in candidate_paths:
-        if p.is_file():
-            try:
-                content = p.read_text(encoding="utf-8").strip()
-                if content:
-                    logger.debug("Loaded system prompt from: %s", p)
-                    return content
-            except Exception as err:
-                logger.warning("Error reading prompt from %s: %s", p, err)
 
-    logger.warning("Prompt file %s not found in candidate paths, using fallback.", prompt_name)
+    for name in prompt_names:
+        for base_dir in candidate_dirs:
+            p = base_dir / name
+            if p.is_file():
+                try:
+                    content = p.read_text(encoding="utf-8").strip()
+                    if content:
+                        logger.debug("Loaded system prompt from: %s", p)
+                        return content
+                except Exception as err:
+                    logger.warning("Error reading prompt from %s: %s", p, err)
+
+    logger.warning("No prompt file found in candidate paths, using fallback.")
     return (
         "You are roleplaying as Hajja Fatima, a 58-year-old Moroccan woman visiting a hospital clinic for a medical consultation.\n"
-        "You speak ONLY in Moroccan Darija using Latin alphabet (Arabizi).\n"
+        "You speak in authentic Moroccan Darija (or French if addressed in French).\n"
         "Keep your answers natural, short, and polite (1 to 2 sentences max)."
     )
 
