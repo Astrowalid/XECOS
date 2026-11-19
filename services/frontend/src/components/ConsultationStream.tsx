@@ -44,6 +44,12 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-focus input on mount
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   // Scroll bottom listener
   const handleScroll = useCallback(() => {
@@ -89,6 +95,8 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
     setInputMessage('');
     setIsStreaming(true);
     setUserScrolledUp(false);
+    // Retain focus so student can continue typing or prepare next query
+    inputRef.current?.focus();
 
     const targetUrl = useLiveBackend ? backendUrl : '/api/mock/chat';
 
@@ -175,13 +183,18 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
       );
     } finally {
       setIsStreaming(false);
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleSendMessage();
+      if (!isStreaming) {
+        handleSendMessage();
+      }
     }
   };
 
@@ -385,18 +398,18 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
               <Mic className="w-4 h-4" />
             </button>
 
-            {/* Input Field */}
+            {/* Input Field: Retains focus at all times */}
             <input
+              ref={inputRef}
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={
                 patient.dialect === 'french'
-                  ? "Posez votre question clinique en français... (Entrée pour envoyer)"
-                  : "Souwel Hajja Fatima b Darija... (Entrée pour envoyer)"
+                  ? (isStreaming ? "Hajja Fatima répond... Vous pouvez préparer votre question (Entrée pour envoyer)" : "Posez votre question clinique en français... (Entrée pour envoyer)")
+                  : (isStreaming ? "Hajja Fatima katjaweb... Wjjad sou2al dyalek (Entrée pour envoyer)" : "Souwel Hajja Fatima b Darija... (Entrée pour envoyer)")
               }
-              disabled={isStreaming}
               className="flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none"
             />
 

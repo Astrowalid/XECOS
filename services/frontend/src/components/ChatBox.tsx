@@ -29,6 +29,12 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-focus input on mount
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   // Check if user is scrolling up to prevent jarring autoscrolls
   const handleScroll = useCallback(() => {
@@ -73,6 +79,7 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
     setInputMessage('');
     setIsStreaming(true);
     setUserScrolledUp(false);
+    inputRef.current?.focus();
 
     const targetUrl = useLiveBackend ? backendUrl : '/api/mock/chat';
 
@@ -159,13 +166,18 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
       );
     } finally {
       setIsStreaming(false);
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 50);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage();
+      if (!isStreaming) {
+        handleSendMessage();
+      }
     }
   };
 
@@ -293,13 +305,13 @@ export const ChatBox: React.FC<ChatBoxProps> = ({
           {/* Swiss Clinical Input Bar */}
           <div className="relative bg-white dark:bg-[#121826] border border-slate-300 dark:border-slate-700 focus-within:border-slate-600 dark:focus-within:border-slate-500 rounded-xl p-2 transition-all">
             <textarea
+              ref={inputRef}
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder="Posez votre question clinique en Darija ou Français… (Entrée pour envoyer, Maj+Entrée pour saut de ligne)"
-              disabled={isStreaming}
-              className="w-full bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none resize-none px-2 py-1 leading-relaxed disabled:opacity-50"
+              placeholder={isStreaming ? "Hajja Fatima est en train de répondre... Vous pouvez préparer votre question" : "Posez votre question clinique en Darija ou Français… (Entrée pour envoyer, Maj+Entrée pour saut de ligne)"}
+              className="w-full bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none resize-none px-2 py-1 leading-relaxed"
             />
 
             <div className="flex items-center justify-between pt-1 px-1">
