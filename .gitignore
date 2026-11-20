@@ -19,6 +19,7 @@ id_rsa*
 
 # Documentation, Large PDFs & Datasets
 data/raw/
+data/chromadb/
 ECOS-books/
 report/
 *.pdf
