@@ -18,6 +18,7 @@ credentials/
 id_rsa*
 
 # Documentation, Large PDFs & Datasets
+data/raw/
 ECOS-books/
 report/
 *.pdf
