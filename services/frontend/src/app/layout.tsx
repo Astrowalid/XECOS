@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { AuthProvider } from "@/context/AuthContext";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -15,7 +16,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Virtual ECOS — Simulation Clinique Multilingue (Comfy Clinical Pro)",
+  title: "Virtual ECOS — Simulation Clinique Multilingue",
   description: "Plateforme distribuée de simulation clinique ECOS pour étudiants en médecine au Maroc (Darija, Tashlhit, Français)",
 };
 
@@ -30,7 +31,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased min-h-screen transition-colors duration-300 selection:bg-cyan-700 selection:text-white dark:selection:bg-cyan-500 dark:selection:text-slate-950`}
       >
         <ThemeProvider>
-          {children}
+          <AuthProvider>
+            {children}
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

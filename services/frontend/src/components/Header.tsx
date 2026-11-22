@@ -6,47 +6,44 @@ import {
   Sun, 
   Moon, 
   Clock, 
-  Server, 
-  Zap, 
   Stethoscope, 
   DoorOpen, 
   Activity, 
-  Menu, 
   ChevronRight, 
   Bell,
-  Cpu
+  Languages,
+  LayoutGrid,
+  ShieldCheck
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
-import { StationView } from '@/types/clinical';
+import { useAuth } from '@/context/AuthContext';
+import { StationView, Dialect } from '@/types/clinical';
 
 interface HeaderProps {
   currentView: StationView;
-  onChangeView: (view: StationView) => void;
+  onChangeView?: (view: StationView) => void;
+  scenarioTitle?: string;
   patientName: string;
+  dialect: Dialect;
+  onUpdateDialect: (dialect: Dialect) => void;
   timerSeconds: number;
   isTimerRunning: boolean;
-  useLiveBackend: boolean;
-  onToggleBackendMode: () => void;
-  onToggleSidebar?: () => void;
-  isSidebarOpen?: boolean;
   onTimerClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentView,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  onChangeView: _onChangeView,
+  scenarioTitle = "Station 01 — Céphalées et vertiges",
   patientName,
+  dialect,
+  onUpdateDialect,
   timerSeconds,
   isTimerRunning,
-  useLiveBackend,
-  onToggleBackendMode,
-  onToggleSidebar,
   onTimerClick,
 }) => {
   const { theme, toggleTheme } = useTheme();
+  const { user, isAdmin } = useAuth();
 
-  // Format seconds into MM:SS
   const formatTime = (totalSecs: number) => {
     const mins = Math.floor(totalSecs / 60);
     const secs = totalSecs % 60;
@@ -56,89 +53,77 @@ export const Header: React.FC<HeaderProps> = ({
   const isTimeUp = timerSeconds === 0;
 
   return (
-    <header className="h-16 px-4 md:px-6 flex items-center justify-between shrink-0 select-none z-30 transition-colors duration-300 border-b border-cyan-100/60 dark:border-slate-800/90 bg-white/80 dark:bg-[#0B132B]/85 backdrop-blur-xl">
+    <header className="h-16 px-4 md:px-6 flex items-center justify-between shrink-0 select-none z-30 transition-colors border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
       
-      {/* 1. Left Section: Obsidian Logo Badge + Dynamic Breadcrumb with View Location */}
+      {/* 1. Left Section: Logo + Stations Hub shortcut + Scenario Breadcrumb */}
       <div className="flex items-center gap-3">
-        {onToggleSidebar && (
-          <button
-            onClick={onToggleSidebar}
-            aria-label="Toggle menu"
-            className="p-2 rounded-2xl text-slate-500 hover:text-cyan-700 dark:text-slate-400 dark:hover:text-cyan-300 hover:bg-cyan-50/80 dark:hover:bg-slate-800/80 transition-colors md:hidden cursor-pointer"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        )}
+        {/* Hub Link */}
+        <Link
+          href="/scenarios"
+          title="Retour au catalogue des stations"
+          className="flex items-center gap-2 py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+        >
+          <LayoutGrid className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+          <span className="hidden sm:inline">Stations ECOS</span>
+        </Link>
 
-        {/* Deep Obsidian Charcoal Logo Badge (#0F172A) with Medical Cyan Accent */}
-        <div className="flex items-center gap-2.5 bg-[#0F172A] text-white px-3.5 py-1.5 rounded-2xl shadow-sm border border-slate-700/60 ring-1 ring-cyan-500/20">
-          <div className="w-6 h-6 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold">
-            <Stethoscope className="w-3.5 h-3.5" />
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-bold tracking-tight text-white">Virtual ECOS</span>
-            <span className="text-[9px] font-mono uppercase bg-cyan-400/20 text-cyan-300 px-1.5 py-0.5 rounded-full border border-cyan-400/30 font-semibold">
-              v0.1
-            </span>
-          </div>
-        </div>
-
-        {/* Dynamic Location Breadcrumb */}
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600" />
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
-            Station #01 : {patientName}
+        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+          <ChevronRight className="w-3.5 h-3.5" />
+          <span className="font-bold text-slate-800 dark:text-slate-200 max-w-[200px] lg:max-w-[280px] truncate">
+            {scenarioTitle}
           </span>
           <span className="text-slate-300 dark:text-slate-700">•</span>
-          
-          {/* Active view indicator badge */}
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all ${
-              currentView === 'door'
-                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                : 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30'
-            }`}
-          >
-            {currentView === 'door' ? (
-              <>
-                <DoorOpen className="w-3.5 h-3.5 text-amber-500" />
-                <span>Briefing</span>
-              </>
-            ) : (
-              <>
-                <Activity className="w-3.5 h-3.5 text-cyan-500" />
-                <span>Dans la Salle</span>
-              </>
-            )}
+          <span className="text-slate-600 dark:text-slate-400 font-medium">
+            {patientName}
           </span>
         </div>
       </div>
 
-      {/* 2. Center: Location badge */}
-      <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800">
-        {currentView === 'door' ? (
-          <>
-            <DoorOpen className="w-4 h-4 text-amber-500" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Affichage au Pas de Porte</span>
-          </>
-        ) : (
-          <>
-            <Activity className="w-4 h-4 text-cyan-500" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Simulation en Direct</span>
-          </>
-        )}
+      {/* 2. Center: Dialect Switcher Pill */}
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <Languages className="w-3.5 h-3.5 ml-1.5 text-emerald-600 dark:text-emerald-400" />
+        <button
+          onClick={() => onUpdateDialect('darija')}
+          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+            dialect === 'darija'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Darija (الدارجة)
+        </button>
+        <button
+          onClick={() => onUpdateDialect('french')}
+          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+            dialect === 'french'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Français
+        </button>
+        <button
+          onClick={() => onUpdateDialect('tashlhit')}
+          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
+            dialect === 'tashlhit'
+              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-semibold'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          Tashlhit
+        </button>
       </div>
 
-      {/* 3. Right Section: Station Timer + Gateway Switcher + Theme Toggle */}
+      {/* 3. Right Section: Timer + Theme Toggle + Admin Badge (if Admin) */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* ECOS Station Timer */}
+        {/* ECOS 8-minute countdown timer */}
         <button
           onClick={onTimerClick}
-          title={isTimeUp ? "Temps écoulé ! Cliquez pour voir le récapitulatif" : "Chronomètre Station ECOS"}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl shadow-sm text-xs border transition-all cursor-pointer ${
+          title={isTimeUp ? "Temps écoulé !" : "Chronomètre Station ECOS (8 min)"}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl shadow-xs text-xs border transition-all ${
             isTimeUp
               ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 animate-pulse'
-              : 'bg-white dark:bg-slate-900/90 border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-100 hover:border-cyan-400/50'
+              : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-cyan-400'
           }`}
         >
           {isTimeUp ? (
@@ -147,65 +132,38 @@ export const Header: React.FC<HeaderProps> = ({
             <Clock className={`w-3.5 h-3.5 ${isTimerRunning ? 'text-cyan-600 dark:text-cyan-400 animate-pulse' : 'text-slate-400'}`} />
           )}
           
-          <span className={`font-mono font-bold tracking-tight ${isTimeUp ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-cyan-300'}`}>
+          <span className={`font-mono font-bold tracking-tight text-xs ${isTimeUp ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-cyan-300'}`}>
             {formatTime(timerSeconds)}
           </span>
 
-          <span className="text-[10px] uppercase font-semibold hidden sm:inline px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-            {isTimeUp ? 'Fin' : isTimerRunning ? 'Épreuve' : 'Pause'}
+          <span className="text-[10px] uppercase font-semibold hidden sm:inline px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
+            {isTimeUp ? 'Temps Révolu' : isTimerRunning ? 'En cours' : 'Prêt'}
           </span>
         </button>
 
-        {/* Backend Gateway Switcher */}
-        <button
-          onClick={onToggleBackendMode}
-          title={useLiveBackend ? "Connecté à FastAPI Gateway" : "Mode Mock SSE local (Jour 1)"}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold border transition-all cursor-pointer ${
-            useLiveBackend
-              ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20'
-              : 'bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20'
-          }`}
-        >
-          {useLiveBackend ? (
-            <>
-              <Server className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Live Gateway</span>
-            </>
-          ) : (
-            <>
-              <Zap className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Mock SSE</span>
-            </>
-          )}
-        </button>
+        {/* Admin Link if privileged */}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            title="Console Admin / Télémétrie"
+            className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 transition-colors"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+            <span>Admin</span>
+          </Link>
+        )}
 
-        {/* Link to Admin Telemetry Dashboard (M2 Dev 1 Task 1.4) */}
-        <Link
-          href="/admin"
-          title="Ouvrir le tableau de bord télémétrie admin"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold border border-cyan-200/80 dark:border-slate-800 bg-cyan-50/70 dark:bg-slate-900/90 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100/70 dark:hover:bg-slate-800 transition-all cursor-pointer"
-        >
-          <Cpu className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-          <span className="hidden md:inline">Admin / Metrics</span>
-        </Link>
-
-        {/* Persistent Theme Toggle Button */}
+        {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
-          aria-label={theme === 'light' ? 'Activer le mode Midnight Slate' : 'Activer le mode Comfy Light'}
-          title={theme === 'light' ? 'Passer en Midnight Slate' : 'Passer en Comfy Light'}
-          className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 text-slate-700 dark:text-slate-300 hover:border-cyan-400/50 shadow-sm transition-all group cursor-pointer"
+          title={theme === 'light' ? 'Mode Sombre' : 'Mode Clair'}
+          className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
-          <div className="relative w-4 h-4 flex items-center justify-center">
-            {theme === 'light' ? (
-              <Sun className="w-4 h-4 text-amber-500 transition-transform group-hover:rotate-45" />
-            ) : (
-              <Moon className="w-4 h-4 text-cyan-400 transition-transform group-hover:-rotate-12" />
-            )}
-          </div>
-          <span className="text-xs font-semibold hidden sm:inline">
-            {theme === 'light' ? 'Clair' : 'Nuit'}
-          </span>
+          {theme === 'light' ? (
+            <Sun className="w-4 h-4 text-amber-500" />
+          ) : (
+            <Moon className="w-4 h-4 text-cyan-400" />
+          )}
         </button>
       </div>
 

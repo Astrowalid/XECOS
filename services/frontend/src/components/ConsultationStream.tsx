@@ -4,28 +4,37 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Send, 
   Mic, 
+  MicOff,
+  Volume2,
   Sparkles, 
   RefreshCw, 
   ArrowDown, 
-  Languages, 
   User, 
   Bot, 
-  CheckCheck
+  CheckCheck,
+  RotateCcw
 } from 'lucide-react';
 import { ChatMessage, PatientProfile, Dialect } from '@/types/clinical';
 
+// Web Speech API interfaces
+interface IWindow extends Window {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  webkitSpeechRecognition?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  SpeechRecognition?: any;
+}
+
 interface ConsultationStreamProps {
   patient: PatientProfile;
-  useLiveBackend: boolean;
-  backendUrl: string;
-  onUpdateDialect: (dialect: Dialect) => void;
+  useLiveBackend?: boolean;
+  backendUrl?: string;
+  onUpdateDialect?: (dialect: Dialect) => void;
 }
 
 export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
   patient,
-  useLiveBackend,
-  backendUrl,
-  onUpdateDialect,
+  useLiveBackend = true,
+  backendUrl = '/api/v1/chat/message',
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -33,6 +42,8 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
       role: 'patient',
       content: patient.dialect === 'french'
         ? "Bonjour Docteur. J'ai très mal à la tête depuis deux jours et dès que je me lève j'ai des vertiges..."
+        : patient.dialect === 'tashlhit'
+        ? "Azul a d-tbib. Iqqn-iyi ixf inu labas ur illi, ar ssntireɣ..."
         : "Salam a si l'tbib. Rasi kayderni men lor bzaf w melli kanoud kan7ess b dwekh kbira...",
       timestamp: '08:00',
     },
@@ -40,16 +51,114 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
   const [inputMessage, setInputMessage] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [userScrolledUp, setUserScrolledUp] = useState(false);
-  const [isMicActive, setIsMicActive] = useState(false);
+  
+  // Voice Audio States
+  const [isListening, setIsListening] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
 
   // Auto-focus input on mount
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Initialize Speech Recognition if supported
+  useEffect(() => {
+    const win = typeof window !== 'undefined' ? (window as unknown as IWindow) : null;
+    const SpeechRecognition = win?.SpeechRecognition || win?.webkitSpeechRecognition;
+
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      // Set recognition language based on patient dialect
+      recognition.lang = patient.dialect === 'french' ? 'fr-FR' : 'ar-MA';
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript) {
+          setInputMessage((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        }
+        setIsListening(false);
+      };
+
+      recognition.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, [patient.dialect]);
+
+  // Toggle Voice Input (STT)
+  const toggleListening = () => {
+    if (!recognitionRef.current) {
+      alert("La reconnaissance vocale n'est pas prise en charge sur votre navigateur (veuillez utiliser Chrome ou Edge).");
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      try {
+        recognitionRef.current.lang = patient.dialect === 'french' ? 'fr-FR' : 'ar-MA';
+        recognitionRef.current.start();
+        setIsListening(true);
+      } catch (e) {
+        console.error("Speech recognition start failed:", e);
+        setIsListening(false);
+      }
+    }
+  };
+
+  // Text-To-Speech (TTS) for patient responses
+  const playSpeechSynthesis = (text: string, messageId: string) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      alert("La synthèse vocale n'est pas supportée par ce navigateur.");
+      return;
+    }
+
+    // If already playing this message, cancel it
+    if (speakingMessageId === messageId) {
+      window.speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel(); // Stop any previous speech
+    const utterance = new SpeechSynthesisUtterance(text);
+    
+    // Choose appropriate voice/language
+    if (patient.dialect === 'french') {
+      utterance.lang = 'fr-FR';
+    } else {
+      // Arabic voice for Darija
+      utterance.lang = 'ar-SA';
+    }
+
+    utterance.onend = () => setSpeakingMessageId(null);
+    utterance.onerror = () => setSpeakingMessageId(null);
+
+    setSpeakingMessageId(messageId);
+    window.speechSynthesis.speak(utterance);
+  };
 
   // Scroll bottom listener
   const handleScroll = useCallback(() => {
@@ -94,65 +203,67 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
     setMessages((prev) => [...prev, userMessage, initialPatientMessage]);
     setInputMessage('');
     setIsStreaming(true);
-    setUserScrolledUp(false);
-    // Retain focus so student can continue typing or prepare next query
-    inputRef.current?.focus();
-
-    const targetUrl = useLiveBackend ? backendUrl : '/api/mock/chat';
 
     try {
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          session_id: patient.sessionId,
-          message: text,
-          dialect: patient.dialect,
-        }),
-      });
+      if (useLiveBackend) {
+        const response = await fetch(backendUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+          },
+          body: JSON.stringify({
+            session_id: patient.sessionId,
+            message: text,
+            dialect: patient.dialect,
+          }),
+        });
 
-      if (!response.ok || !response.body) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let accumulatedReply = '';
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder('utf-8');
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
+        if (!reader) {
+          throw new Error('No reader available from response');
+        }
 
-        const rawChunk = decoder.decode(value, { stream: true });
-        const lines = rawChunk.split('\n');
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith('data:')) {
-            const dataStr = trimmed.slice(5).trim();
-            if (dataStr) {
+        let accumulatedContent = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.slice(6).trim();
+              if (dataStr === '[DONE]') {
+                continue;
+              }
+
               try {
                 const parsed = JSON.parse(dataStr);
-                if (parsed.token) {
-                  accumulatedReply += parsed.token;
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg.id === patientResponseId
-                        ? { ...msg, content: accumulatedReply, streaming: !parsed.done }
-                        : msg
-                    )
-                  );
-                }
-                if (parsed.done) {
-                  break;
-                }
-              } catch {
-                accumulatedReply += dataStr;
+                const token = parsed.token || parsed.delta || parsed.content || '';
+                accumulatedContent += token;
+
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === patientResponseId
-                      ? { ...msg, content: accumulatedReply }
+                      ? { ...msg, content: accumulatedContent, streaming: true }
+                      : msg
+                  )
+                );
+              } catch {
+                accumulatedContent += dataStr;
+                setMessages((prev) =>
+                  prev.map((msg) =>
+                    msg.id === patientResponseId
+                      ? { ...msg, content: accumulatedContent, streaming: true }
                       : msg
                   )
                 );
@@ -160,24 +271,47 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
             }
           }
         }
-      }
 
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg.id === patientResponseId ? { ...msg, streaming: false } : msg
-        )
-      );
-    } catch (err: unknown) {
-      const errMsg = err instanceof Error ? err.message : 'Unknown error';
-      console.error('SSE streaming error:', err);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === patientResponseId
+              ? { ...msg, content: accumulatedContent, streaming: false }
+              : msg
+          )
+        );
+      } else {
+        // Mock fallback if offline
+        const mockFallback = patient.dialect === 'french'
+          ? "Oui docteur, la douleur est apparue il y a 2 jours. J'ai arrêté mon traitement contre la tension la semaine dernière car je n'avais plus de boîte."
+          : "Ih a si tbib, rasi kayderni bzaf men lor w dwekh katchedni melli kanweqef. 9te3t dwa d tansion simana hadi 7it sala liya.";
+
+        let currentMock = '';
+        const words = mockFallback.split(' ');
+        for (let i = 0; i < words.length; i++) {
+          currentMock += (i === 0 ? '' : ' ') + words[i];
+          const snap = currentMock;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === patientResponseId ? { ...m, content: snap, streaming: true } : m
+            )
+          );
+          await new Promise((r) => setTimeout(r, 45));
+        }
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === patientResponseId ? { ...m, streaming: false } : m
+          )
+        );
+      }
+    } catch (err) {
+      console.error('Error during consultation chat streaming:', err);
+      const fallbackError = patient.dialect === 'french'
+        ? "Docteur, je ne me sens vraiment pas bien... Pouvez-vous répéter votre question ?"
+        : "A si tbib mafehmtch mezyan, rasi kayderni bzaf ma9dertch nrekkez...";
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === patientResponseId
-            ? {
-                ...msg,
-                content: `[Erreur réseau]: Impossible de contacter le flux SSE (${errMsg}). Vérifiez le statut du backend ou repassez en mode Mock.`,
-                streaming: false,
-              }
+            ? { ...msg, content: fallbackError, streaming: false }
             : msg
         )
       );
@@ -190,150 +324,112 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (!isStreaming) {
-        handleSendMessage();
-      }
+      handleSendMessage();
     }
   };
 
-  // Quick suggestion chips based on active dialect
-  const quickQuestionsDarija = [
-    'Fin kayderrek a Hajja b dhabt?',
-    'Wach katakhdi dwa dyal tansion?',
-    'Wach kliti l\'mel7a had l\'weekend?',
-    'Wach 3ndek tnin f wednek wla dwekh?',
-  ];
-
-  const quickQuestionsFrench = [
-    'Où avez-vous mal exactement ?',
-    'Prenez-vous un traitement pour votre tension ?',
-    'Avez-vous mangé très salé récemment ?',
-    'Ressentez-vous des bourdonnements d\'oreille ?',
-  ];
-
-  const activeQuickQuestions = patient.dialect === 'french' ? quickQuestionsFrench : quickQuestionsDarija;
+  const activeQuickQuestions = patient.dialect === 'french'
+    ? [
+        "Depuis quand avez-vous mal à la tête ?",
+        "Prenez-vous un traitement pour l'hypertension ?",
+        "Avez-vous des nausées ou des troubles visuels ?",
+        "Avez-vous mesuré votre tension récemment ?",
+      ]
+    : [
+        "Fina blasa kayderek rasek bedabt ?",
+        "Wach katakhdi dwa dyal la tension ?",
+        "Wach kayn teqya wla dbaba f l'3inine ?",
+        "Wach 3berti la tension lyouma ?",
+      ];
 
   return (
-    <div className="h-full flex flex-col min-w-0 bg-transparent relative overflow-hidden select-text">
+    <div className="flex-1 flex flex-col h-full bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden relative">
       
-      {/* 1. Station Control Bar (Darija/French Switch & Status) */}
-      <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0E1524] flex items-center justify-between shrink-0 select-none">
-        
-        {/* Darija / French Switch Pill */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 pl-2 pr-1 flex items-center gap-1">
-            <Languages className="w-3 h-3 text-slate-400" />
-            <span className="hidden sm:inline">Langue :</span>
-          </span>
-          
-          <button
-            onClick={() => onUpdateDialect('darija')}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 ${
-              patient.dialect === 'darija'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <span>🇲🇦</span>
-            <span>Darija</span>
-          </button>
-
-          <button
-            onClick={() => onUpdateDialect('french')}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 ${
-              patient.dialect === 'french'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <span>🇫🇷</span>
-            <span>Français</span>
-          </button>
-        </div>
-
-        {/* Live Audio / Realtime Token Stream Indicator */}
-        <div className="flex items-center gap-2">
-          <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono border ${
-            useLiveBackend
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-          }`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${isStreaming ? 'animate-ping' : ''} ${
-              useLiveBackend ? 'bg-emerald-500' : 'bg-slate-400'
-            }`} />
-            <span>{useLiveBackend ? 'Live Nginx Gateway (:80)' : 'Mock SSE Mode'}</span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* 2. Speech Transcript Stream (Messages List) */}
+      {/* 1. Speech Transcript Stream (Messages List) */}
       <div
         ref={chatContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4"
+        className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-4"
       >
-        <div className="max-w-2xl mx-auto space-y-4">
+        <div className="max-w-3xl mx-auto space-y-4">
           
-          {/* Welcome Soft Banner */}
+          {/* Welcome Banner */}
           <div className="text-center py-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 text-[11px] font-medium border border-slate-200 dark:border-slate-800">
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              Consultation en direct avec {patient.patientName} • Début de l&apos;anamnèse
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium border border-slate-200 dark:border-slate-700">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-500" />
+              Dialogue Clinique ECOS avec {patient.patientName} ({patient.dialect.toUpperCase()})
             </span>
           </div>
 
           {/* Messages */}
           {messages.map((msg) => {
             const isDoctor = msg.role === 'doctor';
+            const isSpeakingThis = speakingMessageId === msg.id;
+
             return (
               <div
                 key={msg.id}
-                className={`flex items-start gap-2.5 group ${
+                className={`flex items-start gap-3 group ${
                   isDoctor ? 'flex-row-reverse' : 'flex-row'
                 }`}
               >
-                {/* Clean Avatar */}
+                {/* Avatar */}
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold shadow-xs ${
                     isDoctor
                       ? 'bg-slate-900 dark:bg-slate-800 text-white border border-slate-700'
-                      : 'bg-emerald-700 text-white'
+                      : 'bg-emerald-600 text-white'
                   }`}
                 >
-                  {isDoctor ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
+                  {isDoctor ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                 </div>
 
-                {/* Message Bubble - 1px border Swiss Minimalist */}
+                {/* Message Bubble */}
                 <div
-                  className={`max-w-[85%] sm:max-w-[78%] transition-all ${
+                  className={`max-w-[85%] sm:max-w-[80%] transition-all ${
                     isDoctor
                       ? 'bg-slate-900 dark:bg-slate-800 text-white rounded-2xl rounded-tr-none px-4 py-3 border border-slate-700/80 shadow-xs'
-                      : 'bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl rounded-tl-none px-4 py-3 shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl rounded-tl-none px-4 py-3 shadow-xs'
                   }`}
                 >
-                  {/* Sender & Timestamp */}
+                  {/* Sender, Timestamp & Voice Playback */}
                   <div
-                    className={`flex items-center justify-between gap-4 mb-1 text-[11px] ${
+                    className={`flex items-center justify-between gap-4 mb-1.5 text-xs ${
                       isDoctor ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     <span className="font-semibold tracking-wide">
-                      {isDoctor ? 'Vous (Médecin)' : patient.patientName}
+                      {isDoctor ? 'Dr. Candidat (Vous)' : patient.patientName}
                     </span>
-                    <div className="flex items-center gap-1 font-mono text-[10px]">
+                    <div className="flex items-center gap-2 font-mono text-[11px]">
                       <span>{msg.timestamp}</span>
-                      {isDoctor && <CheckCheck className="w-3 h-3 text-emerald-400 ml-0.5" />}
+                      {isDoctor ? (
+                        <CheckCheck className="w-3.5 h-3.5 text-cyan-400" />
+                      ) : (
+                        /* Text-to-speech icon for patient message */
+                        <button
+                          type="button"
+                          onClick={() => playSpeechSynthesis(msg.content, msg.id)}
+                          title={isSpeakingThis ? "Arrêter la voix" : "Écouter la réponse du patient"}
+                          className={`p-1 rounded-md transition-colors ${
+                            isSpeakingThis 
+                              ? 'text-cyan-500 bg-cyan-50 dark:bg-cyan-950 animate-pulse' 
+                              : 'text-slate-400 hover:text-cyan-600 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Body Text */}
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap font-normal">
                     {msg.content}
                     {msg.streaming && (
-                      <span className="inline-block w-1.5 h-3.5 ml-1 bg-emerald-500 animate-pulse align-middle" />
+                      <span className="inline-block w-1.5 h-3.5 ml-1 bg-cyan-500 animate-pulse align-middle" />
                     )}
                   </p>
                 </div>
@@ -352,53 +448,53 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
             setUserScrolledUp(false);
             scrollToBottom('smooth');
           }}
-          className="absolute right-6 bottom-28 p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-md transition-all z-20 flex items-center gap-1.5 text-xs px-2.5 font-medium"
+          className="absolute right-6 bottom-32 p-2 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-md transition-all z-20 flex items-center gap-1.5 text-xs font-semibold"
         >
-          <ArrowDown className="w-3.5 h-3.5" />
+          <ArrowDown className="w-4 h-4 text-cyan-500" />
           <span>Bas de page</span>
         </button>
       )}
 
-      {/* 3. Bottom Clinical Input Section */}
-      <div className="shrink-0 p-3 sm:p-4 bg-white dark:bg-[#0B0F19] border-t border-slate-200 dark:border-slate-800 z-20">
-        <div className="max-w-2xl mx-auto space-y-2">
+      {/* 2. Bottom Clinical Input & Suggestions Section */}
+      <div className="shrink-0 p-4 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 z-20">
+        <div className="max-w-3xl mx-auto space-y-2.5">
           
           {/* Quick Suggestion Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-            <span className="shrink-0 flex items-center gap-1 text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              Suggéré :
+            <span className="shrink-0 flex items-center gap-1 text-[11px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wider">
+              <Sparkles className="w-3 h-3 text-cyan-500" />
+              Suggestions :
             </span>
             {activeQuickQuestions.map((q, idx) => (
               <button
                 key={idx}
                 onClick={() => handleSendMessage(q)}
                 disabled={isStreaming}
-                className="shrink-0 text-xs bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-800 transition-all disabled:opacity-50 font-normal active:scale-[0.98]"
+                className="shrink-0 text-xs bg-slate-50 dark:bg-slate-800 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 text-slate-700 dark:text-slate-300 hover:text-cyan-700 dark:hover:text-cyan-300 px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 transition-all disabled:opacity-50 font-medium"
               >
                 {q}
               </button>
             ))}
           </div>
 
-          {/* Clinical Input Bar - Swiss 1px border rounded-lg */}
-          <div className="relative flex items-center bg-white dark:bg-[#121826] border border-slate-300 dark:border-slate-700 focus-within:border-slate-600 dark:focus-within:border-slate-500 rounded-xl px-2 py-1 transition-all shadow-xs">
+          {/* Clinical Input Bar with Microphone (STT) and Send */}
+          <div className="relative flex items-center bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 focus-within:border-cyan-500 dark:focus-within:border-cyan-500 focus-within:ring-2 focus-within:ring-cyan-500/20 rounded-2xl px-2.5 py-1.5 transition-all">
             
-            {/* Microphone Button */}
+            {/* Speech-to-Text Microphone Button */}
             <button
               type="button"
-              onClick={() => setIsMicActive(!isMicActive)}
-              title={isMicActive ? "Désactiver le microphone" : "Activer la saisie vocale"}
-              className={`p-2 rounded-lg transition-colors ${
-                isMicActive
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              onClick={toggleListening}
+              title={isListening ? "Arrêter la dictée vocale" : `Dicter en ${patient.dialect === 'french' ? 'Français' : 'Darija'}`}
+              className={`p-2 rounded-xl transition-all ${
+                isListening
+                  ? 'bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30'
+                  : 'text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              <Mic className="w-4 h-4" />
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
 
-            {/* Input Field: Retains focus at all times */}
+            {/* Input Field */}
             <input
               ref={inputRef}
               type="text"
@@ -406,18 +502,20 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
               onChange={(e) => setInputMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={
-                patient.dialect === 'french'
-                  ? (isStreaming ? "Hajja Fatima répond... Vous pouvez préparer votre question (Entrée pour envoyer)" : "Posez votre question clinique en français... (Entrée pour envoyer)")
-                  : (isStreaming ? "Hajja Fatima katjaweb... Wjjad sou2al dyalek (Entrée pour envoyer)" : "Souwel Hajja Fatima b Darija... (Entrée pour envoyer)")
+                isListening
+                  ? "Dictée vocale en cours... Parlez maintenant."
+                  : patient.dialect === 'french'
+                  ? (isStreaming ? `${patient.patientName} vous répond...` : "Posez une question en français... (Entrée pour envoyer)")
+                  : (isStreaming ? `${patient.patientName} katjaweb...` : `Souwel ${patient.patientName} b Darija... (Entrée pour envoyer)`)
               }
               className="flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none"
             />
 
-            {/* Send Button: Swiss minimal tactile button */}
+            {/* Send Button */}
             <button
               onClick={() => handleSendMessage()}
               disabled={!inputMessage.trim() || isStreaming}
-              className="h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 font-medium text-xs transition-all flex items-center gap-1.5 active:scale-[0.98] disabled:scale-100 disabled:cursor-not-allowed shrink-0"
+              className="h-9 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 text-white disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 font-semibold text-xs transition-all flex items-center gap-1.5 shadow-sm disabled:shadow-none shrink-0"
             >
               {isStreaming ? (
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />

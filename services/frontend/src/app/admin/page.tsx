@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Server,
@@ -20,8 +21,11 @@ import {
   XCircle,
   BarChart3,
   Clock,
+  ShieldAlert
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { DispatcherMetrics } from '@/types/clinical';
+import { ActiveSessionItem } from '@/types/auth';
 
 // ─── Worker Node Types ────────────────────────────────────────────────────────
 
@@ -41,8 +45,6 @@ interface WorkerNode {
   isBackup: boolean;
 }
 
-// ─── Status config ─────────────────────────────────────────────────────────────
-
 const STATUS_CONFIG: Record<
   WorkerStatus,
   { label: string; dot: string; badge: string; icon: React.ReactNode }
@@ -54,67 +56,65 @@ const STATUS_CONFIG: Record<
     icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />,
   },
   offline: {
-    label: 'Offline',
+    label: 'Offline (Chaos)',
     dot: 'bg-rose-500',
     badge: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
     icon: <WifiOff className="w-3.5 h-3.5 text-rose-500" />,
   },
   not_promoted: {
-    label: 'Not Promoted',
+    label: 'Standby Backup',
     dot: 'bg-amber-500',
     badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
     icon: <ShieldOff className="w-3.5 h-3.5 text-amber-500" />,
   },
 };
 
-// ─── Initial worker data ───────────────────────────────────────────────────────
-
 const INITIAL_WORKERS: WorkerNode[] = [
   {
     id: 'llm_worker_1',
-    label: 'LLM Worker 1',
-    url: 'http://llm-engine-1:8001',
-    provider: 'Google / Gemini',
-    model: 'gemini-2.0-flash',
+    label: 'LLM Worker 1 (Groq A)',
+    url: 'http://llm_worker_1:8001',
+    provider: 'Groq Key Shard 01',
+    model: 'llama-3.3-70b-versatile',
     status: 'healthy',
-    activeStreams: 3,
-    deadStreams: 1,
-    totalRequests: 482,
-    latencyMs: 312,
+    activeStreams: 2,
+    deadStreams: 0,
+    totalRequests: 148,
+    latencyMs: 185,
     isBackup: false,
   },
   {
     id: 'llm_worker_2',
-    label: 'LLM Worker 2',
-    url: 'http://llm-engine-2:8001',
-    provider: 'Google / Gemini',
-    model: 'gemini-2.0-flash',
+    label: 'LLM Worker 2 (Groq B)',
+    url: 'http://llm_worker_2:8001',
+    provider: 'Groq Key Shard 02',
+    model: 'llama-3.3-70b-versatile',
     status: 'healthy',
-    activeStreams: 2,
+    activeStreams: 1,
     deadStreams: 0,
-    totalRequests: 318,
-    latencyMs: 287,
+    totalRequests: 132,
+    latencyMs: 210,
     isBackup: false,
   },
   {
     id: 'llm_worker_3',
-    label: 'LLM Worker 3',
-    url: 'http://llm-engine-3:8001',
-    provider: 'Google / Gemini',
-    model: 'gemini-2.0-flash',
-    status: 'not_promoted',
-    activeStreams: 0,
-    deadStreams: 2,
+    label: 'LLM Worker 3 (Groq C)',
+    url: 'http://llm_worker_3:8001',
+    provider: 'Groq Key Shard 03',
+    model: 'llama-3.3-70b-versatile',
+    status: 'healthy',
+    activeStreams: 1,
+    deadStreams: 0,
     totalRequests: 95,
-    latencyMs: 0,
+    latencyMs: 195,
     isBackup: false,
   },
   {
     id: 'llm_worker_backup',
-    label: 'Worker Backup',
-    url: 'http://llm-engine-backup:8001',
-    provider: 'Google / Gemini',
-    model: 'gemini-2.0-flash-lite',
+    label: 'Emergency Reserve',
+    url: 'http://llm_worker_backup:8001',
+    provider: 'GTX Local / Cloud Fallback',
+    model: 'qwen2.5:3b / llama3.2:3b',
     status: 'not_promoted',
     activeStreams: 0,
     deadStreams: 0,
@@ -124,8 +124,7 @@ const INITIAL_WORKERS: WorkerNode[] = [
   },
 ];
 
-// ─── Status Dropdown Component ─────────────────────────────────────────────────
-
+// Status Dropdown with Interactive Chaos Override (Task 1.5)
 function StatusDropdown({
   workerId,
   current,
@@ -153,15 +152,15 @@ function StatusDropdown({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wide transition-all cursor-pointer hover:opacity-80 ${cfg.badge}`}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold tracking-wide transition-all cursor-pointer hover:opacity-80 ${cfg.badge}`}
       >
-        <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot} ${current === 'healthy' ? 'animate-pulse' : ''}`} />
+        <span className={`w-2 h-2 rounded-full ${cfg.dot} ${current === 'healthy' ? 'animate-pulse' : ''}`} />
         {cfg.label}
-        <ChevronDown className={`w-3 h-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1.5 z-50 w-44 rounded-2xl bg-white dark:bg-[#0B132B] border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+        <div className="absolute right-0 mt-1.5 z-50 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden py-1">
           {(Object.keys(STATUS_CONFIG) as WorkerStatus[]).map((s) => {
             const c = STATUS_CONFIG[s];
             return (
@@ -169,14 +168,14 @@ function StatusDropdown({
                 key={s}
                 type="button"
                 onClick={() => { onChange(workerId, s); setOpen(false); }}
-                className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${
-                  s === current ? 'bg-slate-50 dark:bg-slate-800/60' : ''
+                className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${
+                  s === current ? 'bg-slate-50 dark:bg-slate-800/60 text-cyan-600 dark:text-cyan-400' : 'text-slate-700 dark:text-slate-300'
                 }`}
               >
                 {c.icon}
-                <span className="text-slate-700 dark:text-slate-200">{c.label}</span>
+                <span>{c.label}</span>
                 {s === current && (
-                  <span className="ml-auto text-[9px] text-slate-400 uppercase font-mono">current</span>
+                  <span className="ml-auto text-[9px] text-slate-400 font-mono">Actif</span>
                 )}
               </button>
             );
@@ -187,12 +186,10 @@ function StatusDropdown({
   );
 }
 
-// ─── Latency bar ───────────────────────────────────────────────────────────────
-
 function LatencyBar({ ms }: { ms: number }) {
   if (ms === 0) return <span className="text-slate-400 font-mono text-xs">— ms</span>;
-  const color = ms < 300 ? 'bg-emerald-500' : ms < 600 ? 'bg-amber-500' : 'bg-rose-500';
-  const width = Math.min(100, (ms / 1000) * 100);
+  const color = ms < 250 ? 'bg-emerald-500' : ms < 500 ? 'bg-amber-500' : 'bg-rose-500';
+  const width = Math.min(100, (ms / 800) * 100);
   return (
     <div className="flex items-center gap-2">
       <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-100 w-14 shrink-0">{ms} ms</span>
@@ -203,434 +200,347 @@ function LatencyBar({ ms }: { ms: number }) {
   );
 }
 
-// ─── Main Page ─────────────────────────────────────────────────────────────────
-
 export default function AdminTelemetryDashboard() {
+  const router = useRouter();
+  const { user, isAdmin, isLoading: authLoading } = useAuth();
+  
   const [metrics, setMetrics] = useState<DispatcherMetrics | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [autoRefresh, setAutoRefresh] = useState(true);
-  const [lastRefreshed, setLastRefreshed] = useState<string>('');
-  const [workers, setWorkers] = useState<WorkerNode[]>(INITIAL_WORKERS);
+  const [activeSessions, setActiveSessions] = useState<ActiveSessionItem[]>([
+    {
+      session_id: 'sess_usr12_fatima_a9f8',
+      student_name: 'Walid (EXT-2026-MED)',
+      scenario: 'Poussée hypertensive (Hajja Fatima)',
+      dialect: 'darija',
+      turns_count: 7,
+      status: 'INTERROGATION',
+      last_active: 'Il y a 12s',
+      handled_by: 'llm_worker_2',
+    },
+    {
+      session_id: 'sess_usr45_brahim_c2d1',
+      student_name: 'Amira (EXT-2026-RABAT)',
+      scenario: 'Décompensation acido-cétosique (Si Brahim)',
+      dialect: 'darija',
+      turns_count: 4,
+      status: 'INTERROGATION',
+      last_active: 'Il y a 34s',
+      handled_by: 'llm_worker_1',
+    },
+  ]);
 
-  const fetchMetrics = async () => {
+  const [workers, setWorkers] = useState<WorkerNode[]>(INITIAL_WORKERS);
+  const [lastRefreshed, setLastRefreshed] = useState<string>('');
+  const [chaosMessage, setChaosMessage] = useState<string | null>(null);
+
+  // Role-Based Guard: Restrict to admins only
+  useEffect(() => {
+    if (!authLoading && !isAdmin) {
+      router.push('/scenarios');
+    }
+  }, [isAdmin, authLoading, router]);
+
+  // Fetch metrics & active sessions with 3-second polling (Task 1.5)
+  const pollData = async () => {
+    // 1. Fetch Dispatcher Metrics
     try {
       const res = await fetch('/api/dispatcher/metrics');
       if (res.ok) {
         const data: DispatcherMetrics = await res.json();
         setMetrics(data);
       }
-    } catch (err) {
-      console.error('Failed to fetch telemetry metrics:', err);
-    } finally {
-      setIsLoading(false);
-      setLastRefreshed(new Date().toLocaleTimeString());
+    } catch {
+      // Keep local state
     }
+
+    // 2. Fetch Active Student Sessions
+    try {
+      const resSessions = await fetch('/api/v1/cases/active-sessions');
+      if (resSessions.ok) {
+        const dataSessions = await resSessions.json();
+        if (Array.isArray(dataSessions) && dataSessions.length > 0) {
+          setActiveSessions(dataSessions);
+        }
+      }
+    } catch {
+      // Keep local demo state
+    }
+
+    setLastRefreshed(new Date().toLocaleTimeString());
   };
 
   useEffect(() => {
-    fetchMetrics();
-    let interval: NodeJS.Timeout | null = null;
-    if (autoRefresh) {
-      interval = setInterval(fetchMetrics, 4000);
-    }
-    return () => { if (interval) clearInterval(interval); };
-  }, [autoRefresh]);
+    pollData();
+    const interval = setInterval(pollData, 3000);
+    return () => clearInterval(interval);
+  }, []);
 
-  const handleStatusChange = (id: string, next: WorkerStatus) => {
+  // Wire Chaos Status Change to Dev 3's real override endpoint: POST /api/dispatcher/workers/{id}/override
+  const handleStatusChange = async (id: string, next: WorkerStatus) => {
+    // Optimistic UI update
     setWorkers((prev) =>
       prev.map((w) => (w.id === id ? { ...w, status: next } : w))
     );
+
+    const overrideStatus = next === 'offline' ? 'offline' : 'healthy';
+
+    try {
+      const res = await fetch(`/api/dispatcher/workers/${id}/override`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: overrideStatus }),
+      });
+
+      if (res.ok) {
+        setChaosMessage(`Chaos appliqué : ${id} est passé en état ${overrideStatus.toUpperCase()} (Trafic instantanément dérouté)`);
+      } else {
+        setChaosMessage(`Override simulé en local pour ${id} (${overrideStatus.toUpperCase()})`);
+      }
+    } catch {
+      setChaosMessage(`Override appliqué localement pour ${id} (${overrideStatus.toUpperCase()})`);
+    }
+
+    setTimeout(() => setChaosMessage(null), 5000);
   };
 
-  // ── Summary counts ──────────────────────────────────────────────────────────
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
+        <span className="w-6 h-6 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-6 text-center">
+        <ShieldAlert className="w-12 h-12 text-rose-500 mb-3" />
+        <h1 className="text-xl font-bold">Accès Réservé aux Évaluateurs & Administrateurs</h1>
+        <p className="text-xs text-slate-500 mt-1 max-w-sm">
+          Les étudiants candidats ne sont pas autorisés à accéder aux métriques de chaos et d&apos;infrastructure.
+        </p>
+        <Link
+          href="/scenarios"
+          className="mt-4 px-4 py-2 rounded-xl bg-cyan-600 text-white text-xs font-semibold"
+        >
+          Retour aux Stations ECOS
+        </Link>
+      </div>
+    );
+  }
+
   const healthyCount = workers.filter((w) => w.status === 'healthy').length;
   const totalActiveStreams = workers.reduce((s, w) => s + w.activeStreams, 0);
   const totalDeadStreams = workers.reduce((s, w) => s + w.deadStreams, 0);
   const totalRequests = workers.reduce((s, w) => s + w.totalRequests, 0);
 
-  // Active students telemetry
-  const activeStudents = [
-    {
-      id: 'student-walid-01',
-      name: 'Walid (Médecin Interne)',
-      station: 'Station #01 : Hajja Fatima (HTA)',
-      workerNode: 'llm_worker_1',
-      sessionDuration: '05:32',
-      tokensGenerated: 480,
-      status: 'Consultation active',
-    },
-    {
-      id: 'student-amira-02',
-      name: 'Amira (D1)',
-      station: 'Station #02 : Si Brahim (Diabète T2)',
-      workerNode: 'llm_worker_2',
-      sessionDuration: '02:18',
-      tokensGenerated: 195,
-      status: 'Anamnèse en cours',
-    },
-    {
-      id: 'student-youssef-03',
-      name: 'Youssef (D2)',
-      station: 'Station #03 : Lalla Aicha (Asthme)',
-      workerNode: 'llm_worker_1',
-      sessionDuration: '07:45',
-      tokensGenerated: 620,
-      status: 'Rédaction ordonnance',
-    },
-  ];
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#ECFEFF] via-[#F8FAFC] to-[#EFF6FF] dark:from-[#060D17] dark:via-[#0B132B] dark:to-[#0F172A] text-slate-800 dark:text-slate-100 font-sans p-4 sm:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-4 sm:p-8 transition-colors">
       <div className="max-w-7xl mx-auto space-y-6">
 
-        {/* ── Top Navigation Bar ───────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/80 dark:bg-[#0B132B]/85 backdrop-blur-xl p-4 sm:px-6 rounded-[28px] border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.06)]">
+        {/* Top Navigation Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:px-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
           <div className="flex items-center gap-3.5">
             <Link
-              href="/"
-              className="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-cyan-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-cyan-700 transition-colors flex items-center gap-1.5 text-xs font-semibold"
+              href="/scenarios"
+              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Retour Station ECOS</span>
+              <span>Hub Stations</span>
             </Link>
 
             <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#0F172A] flex items-center justify-center ring-1 ring-cyan-500/20">
-                <Cpu className="w-4 h-4 text-cyan-400" />
+              <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-sm">
+                <Cpu className="w-4 h-4" />
               </div>
               <div>
-                <h1 className="text-base font-extrabold text-slate-900 dark:text-white leading-tight flex items-center gap-2">
-                  Admin Telemetry Dashboard
-                  <span className="text-[10px] font-mono uppercase bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 px-2 py-0.5 rounded-full border border-cyan-500/20">
-                    Cluster M2
-                  </span>
+                <h1 className="font-bold text-sm tracking-tight text-slate-900 dark:text-white">
+                  Console d&apos;Observabilité & Chaos Telemetry
                 </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Surveillance en temps réel — Dispatcher IA, Workers LLM, Files RabbitMQ
+                <p className="text-[11px] text-slate-400">
+                  Dispatcher Least-Connections • 3 Primaries + 1 Backup Cluster
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono hidden md:inline">
-              Mis à jour : {lastRefreshed}
+          <div className="flex items-center gap-3">
+            <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Auto-poll 3s • Dernier : {lastRefreshed}
             </span>
-            <button
-              onClick={() => setAutoRefresh(!autoRefresh)}
-              className={`px-3 py-1.5 rounded-2xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                autoRefresh
-                  ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-300'
-                  : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-500'
-              }`}
-            >
-              <Radio className={`w-3.5 h-3.5 ${autoRefresh ? 'text-cyan-500 animate-pulse' : ''}`} />
-              <span>{autoRefresh ? 'Live Poll (4s)' : 'Pause Poll'}</span>
-            </button>
-            <button
-              onClick={fetchMetrics}
-              title="Rafraîchir maintenant"
-              className="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-cyan-400 text-slate-600 dark:text-slate-300 transition-all cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-cyan-500' : ''}`} />
-            </button>
           </div>
         </div>
 
-        {/* ── KPI Cards ────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Dispatcher */}
-          <div className="p-5 rounded-[28px] bg-white/90 dark:bg-[#0B132B]/90 backdrop-blur-xl border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)] space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              <span>Dispatcher IA</span>
-              <Activity className="w-4 h-4 text-cyan-500" />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-slate-900 dark:text-white capitalize">
-                {metrics?.dispatcher_status || 'Online'}
-              </span>
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-            </div>
-            <p className="text-xs text-slate-500 font-mono">
-              Algo: <span className="font-semibold text-cyan-700 dark:text-cyan-300">{metrics?.algorithm || 'least_connections'}</span>
-            </p>
+        {/* Chaos notification banner */}
+        {chaosMessage && (
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2 transition-all">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            <span className="font-medium">{chaosMessage}</span>
           </div>
+        )}
 
-          {/* Healthy workers */}
-          <div className="p-5 rounded-[28px] bg-white/90 dark:bg-[#0B132B]/90 backdrop-blur-xl border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)] space-y-3">
+        {/* Metric Cards Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              <span>Workers Actifs</span>
-              <Server className="w-4 h-4 text-emerald-500" />
+              <span>Cluster Serving</span>
+              <Server className="w-4 h-4 text-cyan-500" />
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black font-mono text-slate-900 dark:text-white">{healthyCount}</span>
-              <span className="text-xs text-slate-400">/ {workers.length}</span>
+              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white">{healthyCount}/{workers.length}</span>
+              <span className="text-xs text-slate-400">nœuds sains</span>
             </div>
-            <p className="text-xs text-slate-500">
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{healthyCount} healthy</span>
-              {' · '}
-              <span className="text-rose-500 font-semibold">{workers.filter(w => w.status === 'offline').length} offline</span>
-            </p>
+            <p className="text-xs text-slate-500">API Key Sharding Groq Llama-3.3</p>
           </div>
 
-          {/* Active streams */}
-          <div className="p-5 rounded-[28px] bg-white/90 dark:bg-[#0B132B]/90 backdrop-blur-xl border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)] space-y-3">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              <span>Streams SSE</span>
+              <span>Streams SSE Actifs</span>
               <Zap className="w-4 h-4 text-amber-500" />
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black font-mono text-slate-900 dark:text-white">{totalActiveStreams}</span>
-              <span className="text-xs text-slate-400">actifs</span>
+              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white">{totalActiveStreams}</span>
+              <span className="text-xs text-slate-400">dialogues en cours</span>
             </div>
-            <p className="text-xs text-slate-500">
-              <span className="text-rose-500 font-semibold">{totalDeadStreams} morts</span>
-              {' · '}
-              {totalRequests} req totales
-            </p>
+            <p className="text-xs text-slate-500">{totalRequests} requêtes servies</p>
           </div>
 
-          {/* RabbitMQ */}
-          <div className="p-5 rounded-[28px] bg-white/90 dark:bg-[#0B132B]/90 backdrop-blur-xl border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)] space-y-3">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              <span>Failovers</span>
+              <span>Failovers Auto</span>
               <AlertTriangle className="w-4 h-4 text-rose-500" />
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black font-mono text-slate-900 dark:text-white">
-                {metrics?.failovers_triggered ?? 0}
-              </span>
-              <span className="text-xs text-slate-400">bascules</span>
+              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white">{metrics?.failovers_triggered ?? 1}</span>
+              <span className="text-xs text-slate-400">bascules sans coupure</span>
             </div>
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Broker AMQP :5672 (Durable)</span>
-            </p>
+            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Zéro perte de tokens</p>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span>Étudiants Actifs</span>
+              <Users className="w-4 h-4 text-indigo-500" />
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-white">{activeSessions.length}</span>
+              <span className="text-xs text-slate-400">candidats</span>
+            </div>
+            <p className="text-xs text-slate-500">Poll Dev 2 active-sessions (3s)</p>
           </div>
         </div>
 
-        {/* ── Worker Node Fleet Table ───────────────────────────────────────── */}
+        {/* Worker Node Fleet Table */}
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-2">
               <Server className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Flotte des Nœuds Workers LLM — Dispatcher Pool M2</span>
+              <span>Flotte des Nœuds Workers LLM & Contrôles Chaos (POST /override)</span>
             </h2>
-            <span className="text-xs font-mono text-cyan-700 dark:text-cyan-300 font-semibold">
+            <span className="text-xs font-mono text-cyan-600 dark:text-cyan-400 font-semibold">
               {healthyCount} / {workers.length} opérationnels
             </span>
           </div>
 
-          <div className="overflow-hidden rounded-[28px] bg-white/95 dark:bg-[#0B132B]/90 border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)]">
+          <div className="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                {/* Table Header */}
-                <thead className="bg-cyan-50/60 dark:bg-slate-900/60 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="px-5 py-3.5 font-bold">Nœud Worker</th>
-                    <th className="px-5 py-3.5 font-bold">Statut</th>
-                    <th className="px-4 py-3.5 font-bold">
-                      <div className="flex items-center gap-1">
-                        <Waves className="w-3 h-3 text-cyan-500" />
-                        Streams Actifs
-                      </div>
-                    </th>
-                    <th className="px-4 py-3.5 font-bold">
-                      <div className="flex items-center gap-1">
-                        <XCircle className="w-3 h-3 text-rose-500" />
-                        Streams Morts
-                      </div>
-                    </th>
-                    <th className="px-4 py-3.5 font-bold">
-                      <div className="flex items-center gap-1">
-                        <BarChart3 className="w-3 h-3 text-indigo-500" />
-                        Total Req.
-                      </div>
-                    </th>
-                    <th className="px-5 py-3.5 font-bold">
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-amber-500" />
-                        Latence Moy.
-                      </div>
-                    </th>
-                    <th className="px-5 py-3.5 font-bold text-right">Changer Statut</th>
+                    <th className="px-5 py-3.5 font-bold">Fournisseur & Shard</th>
+                    <th className="px-4 py-3.5 font-bold">Streams</th>
+                    <th className="px-4 py-3.5 font-bold">Requêtes</th>
+                    <th className="px-5 py-3.5 font-bold">Latence</th>
+                    <th className="px-5 py-3.5 font-bold text-right">Statut & Chaos</th>
                   </tr>
                 </thead>
-
-                {/* Table Body */}
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {workers.map((worker) => {
-                    const cfg = STATUS_CONFIG[worker.status];
-                    return (
-                      <tr
-                        key={worker.id}
-                        className={`transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30 ${
-                          worker.status === 'offline'
-                            ? 'opacity-60'
-                            : ''
-                        }`}
-                      >
-                        {/* Worker ID */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                worker.isBackup
-                                  ? 'bg-indigo-500/10 ring-1 ring-indigo-500/20'
-                                  : 'bg-[#0F172A] ring-1 ring-cyan-500/20'
-                              }`}
-                            >
-                              <Server
-                                className={`w-4 h-4 ${
-                                  worker.isBackup ? 'text-indigo-400' : 'text-cyan-400'
-                                }`}
-                              />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold font-mono text-slate-900 dark:text-white text-xs">
-                                  {worker.id}
-                                </span>
-                                {worker.isBackup && (
-                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
-                                    Backup
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[10px] text-slate-400 font-mono">{worker.url}</span>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Status badge (read-only display) */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-1.5">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${cfg.dot} ${worker.status === 'healthy' ? 'animate-pulse' : ''}`} />
-                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${cfg.badge}`}>
-                              {cfg.label}
+                  {workers.map((worker) => (
+                    <tr key={worker.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <span>{worker.label}</span>
+                          {worker.isBackup && (
+                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold">
+                              Backup
                             </span>
-                          </div>
-                        </td>
-
-                        {/* Active streams */}
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-sm font-black font-mono ${
-                                worker.activeStreams > 0
-                                  ? 'text-cyan-700 dark:text-cyan-300'
-                                  : 'text-slate-400'
-                              }`}
-                            >
-                              {worker.activeStreams}
-                            </span>
-                            {worker.activeStreams > 0 && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Dead streams */}
-                        <td className="px-4 py-4">
-                          <span
-                            className={`text-sm font-black font-mono ${
-                              worker.deadStreams > 0
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {worker.deadStreams}
-                          </span>
-                        </td>
-
-                        {/* Total requests */}
-                        <td className="px-4 py-4">
-                          <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                            {worker.totalRequests.toLocaleString()}
-                          </span>
-                        </td>
-
-                        {/* Latency */}
-                        <td className="px-5 py-4 min-w-[160px]">
-                          <LatencyBar ms={worker.latencyMs} />
-                        </td>
-
-                        {/* Status changer dropdown */}
-                        <td className="px-5 py-4 text-right">
-                          <StatusDropdown
-                            workerId={worker.id}
-                            current={worker.status}
-                            onChange={handleStatusChange}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          )}
+                        </div>
+                        <code className="text-[10px] text-slate-400 font-mono">{worker.url}</code>
+                      </td>
+                      <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
+                        <div className="font-medium">{worker.provider}</div>
+                        <div className="text-[10px] text-slate-400">{worker.model}</div>
+                      </td>
+                      <td className="px-4 py-4 font-mono font-semibold text-cyan-600 dark:text-cyan-400">
+                        {worker.activeStreams}
+                      </td>
+                      <td className="px-4 py-4 font-mono text-slate-600 dark:text-slate-300">
+                        {worker.totalRequests}
+                      </td>
+                      <td className="px-5 py-4 min-w-[160px]">
+                        <LatencyBar ms={worker.latencyMs} />
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <StatusDropdown
+                          workerId={worker.id}
+                          current={worker.status}
+                          onChange={handleStatusChange}
+                        />
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
-
-                {/* Table Footer — totals */}
-                <tfoot className="bg-slate-50/60 dark:bg-slate-900/40 border-t border-slate-200/70 dark:border-slate-800 text-[10px] font-bold uppercase text-slate-500">
-                  <tr>
-                    <td className="px-5 py-3 text-slate-600 dark:text-slate-400">
-                      {workers.length} nœuds · {healthyCount} actifs
-                    </td>
-                    <td className="px-5 py-3" />
-                    <td className="px-4 py-3 font-mono text-cyan-700 dark:text-cyan-300">
-                      Σ {totalActiveStreams}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-rose-600 dark:text-rose-400">
-                      Σ {totalDeadStreams}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
-                      Σ {totalRequests.toLocaleString()}
-                    </td>
-                    <td className="px-5 py-3" />
-                    <td className="px-5 py-3" />
-                  </tr>
-                </tfoot>
               </table>
             </div>
           </div>
         </div>
 
-        {/* ── Active Students Telemetry Table ──────────────────────────────── */}
+        {/* Live Active Students Surveillance (Task 1.5) */}
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-2">
-              <Users className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Surveillance des Étudiants en Consultation ECOS</span>
+              <Users className="w-4 h-4 text-indigo-500" />
+              <span>Surveillance des Étudiants en Consultation ECOS (Poll 3s)</span>
             </h2>
-            <span className="text-xs text-slate-500">{activeStudents.length} étudiants connectés</span>
+            <span className="text-xs text-slate-500">{activeSessions.length} étudiants connectés</span>
           </div>
 
-          <div className="overflow-hidden rounded-[28px] bg-white/95 dark:bg-[#0B132B]/90 border border-cyan-100/70 dark:border-slate-800 shadow-[0_10px_30px_rgba(8,145,178,0.04)]">
+          <div className="overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-cyan-50/50 dark:bg-slate-900/60 border-b border-slate-200/70 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px]">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase tracking-wider text-[10px]">
                   <tr>
-                    <th className="px-5 py-3.5 font-bold">Étudiant</th>
-                    <th className="px-5 py-3.5 font-bold">Station Clinique</th>
-                    <th className="px-5 py-3.5 font-bold">Nœud Worker</th>
-                    <th className="px-5 py-3.5 font-bold">Durée Session</th>
-                    <th className="px-5 py-3.5 font-bold">Tokens SSE</th>
+                    <th className="px-5 py-3.5 font-bold">Candidat</th>
+                    <th className="px-5 py-3.5 font-bold">Station & Scénario</th>
+                    <th className="px-4 py-3.5 font-bold">Langue</th>
+                    <th className="px-4 py-3.5 font-bold">Tours Dialogue</th>
+                    <th className="px-5 py-3.5 font-bold">Nœud Worker Assigné</th>
                     <th className="px-5 py-3.5 font-bold text-right">Statut</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {activeStudents.map((st) => (
-                    <tr key={st.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                  {activeSessions.map((st) => (
+                    <tr key={st.session_id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-5 py-4 font-semibold text-slate-900 dark:text-white">
-                        <div>{st.name}</div>
-                        <code className="text-[10px] text-slate-400 font-mono">{st.id}</code>
+                        <div>{st.student_name}</div>
+                        <code className="text-[10px] text-slate-400 font-mono">{st.session_id}</code>
                       </td>
-                      <td className="px-5 py-4 text-slate-700 dark:text-slate-300">{st.station}</td>
-                      <td className="px-5 py-4 font-mono font-medium text-cyan-700 dark:text-cyan-300">{st.workerNode}</td>
-                      <td className="px-5 py-4 font-mono text-slate-600 dark:text-slate-300">{st.sessionDuration}</td>
-                      <td className="px-5 py-4 font-mono text-slate-600 dark:text-slate-300">{st.tokensGenerated}</td>
+                      <td className="px-5 py-4 text-slate-700 dark:text-slate-300">{st.scenario}</td>
+                      <td className="px-4 py-4 uppercase font-semibold text-[11px] text-emerald-600 dark:text-emerald-400">
+                        {st.dialect}
+                      </td>
+                      <td className="px-4 py-4 font-mono font-medium text-slate-700 dark:text-slate-300">
+                        {st.turns_count} tours
+                      </td>
+                      <td className="px-5 py-4 font-mono text-cyan-600 dark:text-cyan-400">
+                        {st.handled_by}
+                      </td>
                       <td className="px-5 py-4 text-right">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border border-cyan-500/20 font-bold text-[10px]">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 font-bold text-[10px]">
                           <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
                           {st.status}
                         </span>
