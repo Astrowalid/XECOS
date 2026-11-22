@@ -38,6 +38,25 @@ export default function LoginPage() {
     }
   };
 
+  const handleQuickLogin = async (quickEmail: string, quickPass: string) => {
+    setEmail(quickEmail);
+    setPassword(quickPass);
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    const result = await login({ email: quickEmail, password: quickPass });
+    setIsSubmitting(false);
+
+    if (result.success) {
+      if (quickEmail.toLowerCase().includes('admin')) {
+        router.push('/admin');
+      } else {
+        router.push('/scenarios');
+      }
+    } else {
+      setErrorMessage(result.error || 'Identifiants invalides');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-slate-800 dark:text-slate-100 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
@@ -143,25 +162,27 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('etudiant@fmp.ma');
-                  setPassword('etudiant123');
-                }}
-                className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-left transition-colors flex items-center gap-1.5"
+                onClick={() => handleQuickLogin('etudiant@fmp.ma', 'etudiant123')}
+                disabled={isSubmitting}
+                className="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-cyan-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-left transition-colors flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >
-                <Sparkles className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
-                <span className="truncate">Candidat ECOS</span>
+                <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                <div className="truncate">
+                  <div className="font-semibold text-xs">Candidat ECOS</div>
+                  <div className="text-[10px] text-slate-400">1-clic direct</div>
+                </div>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setEmail('admin@xecos.ma');
-                  setPassword('admin123');
-                }}
-                className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-left transition-colors flex items-center gap-1.5"
+                onClick={() => handleQuickLogin('admin@xecos.ma', 'admin123')}
+                disabled={isSubmitting}
+                className="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-left transition-colors flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span className="truncate">Admin Chaos</span>
+                <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <div className="truncate">
+                  <div className="font-semibold text-xs">Admin Chaos</div>
+                  <div className="text-[10px] text-slate-400">1-clic direct</div>
+                </div>
               </button>
             </div>
           </div>
