@@ -4,6 +4,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from app.main import app
 from app.state.redis_client import redis_manager
+from app.state.task_queue import task_queue_manager
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +43,7 @@ def mock_redis(monkeypatch):
     monkeypatch.setattr(redis_manager, "get_patient_profile", fake_get_profile)
     monkeypatch.setattr(redis_manager, "append_dialogue_turn", fake_append_turn)
     monkeypatch.setattr(redis_manager, "get_dialogue_history", fake_get_history)
+    monkeypatch.setattr(task_queue_manager, "ping", fake_ping)
 
 
 @pytest.mark.asyncio
