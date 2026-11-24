@@ -81,6 +81,9 @@ class RedisSessionManager:
     def _history_key(self, session_id: str) -> str:
         return f"session:{session_id}:history"
 
+    def _scorecard_key(self, session_id: str) -> str:
+        return f"session:{session_id}:scorecard"
+
     # --- Patient Profile Operations ---
 
     async def save_patient_profile(self, session_id: str, profile_data: dict[str, Any]) -> None:
@@ -142,7 +145,70 @@ class RedisSessionManager:
         if not self.redis:
             raise RuntimeError("Redis client not initialized")
 
-        await self.redis.delete(self._profile_key(session_id), self._history_key(session_id))
+        await self.redis.delete(
+            self._profile_key(session_id),
+            self._history_key(session_id),
+            self._scorecard_key(session_id),
+        )
+
+    # --- Scorecard & Active Sessions Operations ---
+
+    async def save_scorecard(self, session_id: str, scorecard: dict[str, Any]) -> None:
+        """Persist evaluated ECOS scorecard JSON under session:{session_id}:scorecard."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+        await self.redis.set(self._scorecard_key(session_id), json.dumps(scorecard, ensure_ascii=False))
+        logger.info("Saved ECOS scorecard for session: %s", session_id)
+
+    async def get_scorecard(self, session_id: str) -> dict[str, Any] | None:
+        """Retrieve evaluated ECOS scorecard JSON from Redis."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+        raw = await self.redis.get(self._scorecard_key(session_id))
+        if not raw:
+            return None
+        return json.loads(raw)
+
+    async def list_active_sessions(self) -> list[dict[str, Any]]:
+        """Scan Redis session:*:profile keys to list active student consultations."""
+        if not self.redis:
+            raise RuntimeError("Redis client not initialized")
+
+        sessions: list[dict[str, Any]] = []
+        async for key in self.redis.scan_iter(match="session:*:profile"):
+            # Key format: session:{session_id}:profile
+            parts = key.split(":", 2)
+            if len(parts) != 3:
+                continue
+            session_id = parts[1]
+            profile = await self.get_patient_profile(session_id)
+            if not profile:
+                continue
+
+            turns_count = await self.redis.llen(self._history_key(session_id))
+            student_name = profile.get("student_name") or profile.get("student_id") or "Étudiant anonyme"
+            if profile.get("student_id") and profile.get("student_name") and profile["student_id"] not in profile["student_name"]:
+                student_name = f"{profile['student_name']} ({profile['student_id']})"
+
+            scenario_label = profile.get("scenario_title") or (
+                f"{profile.get('hidden_pathology', 'Consultation')} ({profile.get('patient_name', 'Patient')})"
+            )
+
+            sessions.append(
+                {
+                    "session_id": session_id,
+                    "student_name": student_name,
+                    "scenario": scenario_label,
+                    "dialect": profile.get("dialect", "darija"),
+                    "turns_count": int(turns_count),
+                    "status": profile.get("status", "INTERROGATION"),
+                    "last_active": profile.get("last_active", ""),
+                    "handled_by": profile.get("handled_by", "unassigned"),
+                }
+            )
+
+        sessions.sort(key=lambda item: item.get("last_active", ""), reverse=True)
+        return sessions
 
 
 # Singleton instance
