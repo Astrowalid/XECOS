@@ -355,38 +355,23 @@ async def dispatch_chat(request: DispatchChatRequest):
     registry.total_dispatched_requests += 1
     attempted_worker_ids = set()
     max_retries = max(1, len(registry.workers))
-
-    # Helper function to attempt a stream on a specific worker
-    async def try_stream_on_worker(worker: WorkerNode):
-        worker.active_streams += 1
-        worker_endpoint = f"{worker.url}/chat/stream"
-        timeout = httpx.Timeout(connect=5.0, read=45.0, write=5.0, pool=5.0)
-
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            req_payload = request.model_dump()
-            async with client.stream("POST", worker_endpoint, json=req_payload) as resp:
-                if resp.status_code != 200:
-                    raise RuntimeError(f"Worker {worker.id} returned status {resp.status_code}")
-
-                # Stream chunks through
-                async for line in resp.aiter_lines():
-                    if line:
-                        yield f"{line}\n\n"
+    initial_worker = registry.select_worker()
 
     # Multi-attempt failover generator
     async def failover_sse_stream() -> AsyncGenerator[str, None]:
         nonlocal attempted_worker_ids
-        active_worker: Optional[WorkerNode] = None
 
         for attempt in range(max_retries):
-            target_worker = registry.select_worker(excluded_ids=attempted_worker_ids)
+            if attempt == 0 and initial_worker is not None and initial_worker.id not in attempted_worker_ids:
+                target_worker = initial_worker
+            else:
+                target_worker = registry.select_worker(excluded_ids=attempted_worker_ids)
             if not target_worker:
                 logger.critical("No workers available in the cluster to handle session %s!", request.session_id)
                 error_token = json.dumps({"token": " [System Alert: Inference servers busy, please retry in a moment] ", "done": True})
                 yield f"data: {error_token}\n\n"
                 return
 
-            active_worker = target_worker
             attempted_worker_ids.add(target_worker.id)
 
             if attempt > 0:
@@ -401,6 +386,7 @@ async def dispatch_chat(request: DispatchChatRequest):
                 )
 
             stream_started = False
+            handled_by_emitted = False
             try:
                 target_worker.active_streams += 1
                 worker_endpoint = f"{target_worker.url}/chat/stream"
@@ -411,16 +397,26 @@ async def dispatch_chat(request: DispatchChatRequest):
                         if resp.status_code != 200:
                             raise RuntimeError(f"Worker {target_worker.id} HTTP {resp.status_code}")
 
+                        actual_worker = resp.headers.get("X-Handled-By", target_worker.id)
+
                         async for line in resp.aiter_lines():
                             if line:
+                                if not handled_by_emitted:
+                                    yield f": x-handled-by: {actual_worker}\n\n"
+                                    handled_by_emitted = True
                                 stream_started = True
                                 yield f"{line}\n\n"
 
+                        if not stream_started:
+                            raise RuntimeError(f"Worker {target_worker.id} closed stream with no output")
+
+                target_worker.total_requests_served += 1
                 # Stream completed successfully
                 return
 
             except Exception as exc:
-                target_worker.status = "offline"
+                if not target_worker.manual_override:
+                    target_worker.status = "offline"
                 logger.warning("Worker %s failed during request (%s). Retrying failover...", target_worker.id, exc)
                 if stream_started:
                     # If stream already began transmitting tokens to student, finish gracefully
@@ -438,6 +434,7 @@ async def dispatch_chat(request: DispatchChatRequest):
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
             "X-Dispatcher-Algorithm": "least_connections",
+            "X-Handled-By": initial_worker.id if initial_worker else "none",
         },
     )
 

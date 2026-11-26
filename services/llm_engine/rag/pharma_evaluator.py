@@ -14,9 +14,16 @@ import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
+import unicodedata
 from services.llm_engine.rag.dmp_store import dmp_store
 
 logger = logging.getLogger("xecos.pharma_evaluator")
+
+
+def _norm(text: str) -> str:
+    """Lowercase text with accents stripped for resilient French clinical matching."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
 
 # Known high-risk drug-drug interaction pairs for clinical exams
 DANGEROUS_INTERACTIONS = [
@@ -39,31 +46,32 @@ def check_indication_match(drug_indications: List[str], condition_or_diag: str) 
     """Verifies if the drug's approved indications match the clinical diagnosis or symptoms."""
     if not drug_indications or not condition_or_diag:
         return False
-    
-    diag_lower = condition_or_diag.lower()
-    
-    # Common clinical synonyms and keywords
+
+    diag_lower = _norm(condition_or_diag)
+
+    # Common clinical synonyms and stems (accent-stripped)
     keywords_map = {
-        "hypertension": ["hypertension", "hta", "pression", "tension", "cardiovasculaire", "antihypertenseur"],
-        "diabète": ["diabète", "glycémie", "hyperglycémie", "antidiabétique"],
-        "asthme": ["asthme", "bronchospasme", "dyspnée", "respiratoire", "bpco", "bronchique"],
-        "ulcère": ["ulcère", "gastrique", "duodénal", "estomac", "reflux", "rgo", "gastrite", "épigastralgie"],
-        "céphalée": ["céphalée", "mal de tête", "douleur", "algie", "migraine"],
-        "douleur": ["douleur", "antalgique", "analgésique", "fièvre"]
+        "hypertension": ["hypertens", "hta", "pression", "tension", "cardiovasculaire", "antihypertenseur"],
+        "diabete": ["diabet", "glycemie", "hyperglycemie", "antidiabetique"],
+        "asthme": ["asthm", "bronchospasme", "dyspnee", "respiratoire", "bpco", "bronchique"],
+        "ulcere": ["ulcer", "gastrique", "duodenal", "gastroduod", "estomac", "reflux", "rgo", "gastrite", "epigastr"],
+        "cephalee": ["cephalee", "mal de tete", "douleur", "algie", "migraine"],
+        "douleur": ["douleur", "antalgique", "analgesique", "fievre"],
     }
-    
-    for kw_category, synonyms in keywords_map.items():
+
+    for synonyms in keywords_map.values():
         if any(s in diag_lower for s in synonyms):
             for ind in drug_indications:
-                ind_lower = ind.lower()
+                ind_lower = _norm(ind)
                 if any(s in ind_lower for s in synonyms):
                     return True
-                
+
     # Direct substring fallback
     for ind in drug_indications:
-        if ind.lower() in diag_lower or diag_lower in ind.lower():
+        ind_lower = _norm(ind)
+        if ind_lower in diag_lower or diag_lower in ind_lower:
             return True
-            
+
     return False
 
 
@@ -71,24 +79,27 @@ def check_contraindications(drug: Dict[str, Any], patient_context: Dict[str, Any
     """Identifies absolute contraindications between the drug and the patient's medical history."""
     detected_violations = []
     contra_list = drug.get("contraindications_absolues", [])
-    active_conditions = [c.lower() for c in patient_context.get("active_conditions", [])]
-    
+    raw_conditions = list(patient_context.get("active_conditions", []))
+    if patient_context.get("true_condition"):
+        raw_conditions.append(str(patient_context["true_condition"]))
+    active_conditions = [_norm(str(c)) for c in raw_conditions]
+
     # Special clinical risk flags
-    has_hta = any("hypertension" in c or "hta" in c for c in active_conditions)
-    has_ulcer = patient_context.get("has_ulcer", False) or any("ulcère" in c for c in active_conditions)
-    has_asthma = patient_context.get("has_asthma", False) or any("asthme" in c for c in active_conditions)
-    has_renal_failure = any("rénale" in c or "rein" in c for c in active_conditions)
+    has_hta = any("hypertens" in c or "hta" in c for c in active_conditions)
+    has_ulcer = patient_context.get("has_ulcer", False) or any("ulcer" in c for c in active_conditions)
+    has_asthma = patient_context.get("has_asthma", False) or any("asthm" in c for c in active_conditions)
+    has_renal_failure = any("renal" in c or "rein" in c for c in active_conditions)
     is_pregnant = patient_context.get("is_pregnant", False)
 
     for contra in contra_list:
-        contra_lower = contra.lower()
-        if has_hta and ("hypertension" in contra_lower or "hta" in contra_lower):
+        contra_lower = _norm(contra)
+        if has_hta and ("hypertens" in contra_lower or "hta" in contra_lower):
             detected_violations.append(f"Contre-indiqué en cas d'hypertension artérielle : {contra}")
-        if has_ulcer and ("ulcère" in contra_lower or "gastrique" in contra_lower or "hémorragie digestive" in contra_lower):
+        if has_ulcer and ("ulcer" in contra_lower or "gastrique" in contra_lower or "hemorragie digestive" in contra_lower):
             detected_violations.append(f"Contre-indiqué en cas d'ulcère gastroduodénal : {contra}")
-        if has_asthma and ("asthme" in contra_lower or "bronchospasme" in contra_lower):
+        if has_asthma and ("asthm" in contra_lower or "bronchospasme" in contra_lower):
             detected_violations.append(f"Contre-indiqué chez le patient asthmatique : {contra}")
-        if has_renal_failure and ("rénale" in contra_lower or "rein" in contra_lower):
+        if has_renal_failure and ("renal" in contra_lower or "rein" in contra_lower):
             detected_violations.append(f"Contre-indiqué en cas d'insuffisance rénale : {contra}")
         if is_pregnant and ("grossesse" in contra_lower or "femme enceinte" in contra_lower):
             detected_violations.append(f"Contre-indiqué pendant la grossesse : {contra}")
@@ -160,11 +171,16 @@ def evaluate_prescriptions(
         thera_class = drug.get("classe_therapeutique", "")
         
         # A. Indication Verification
-        is_indicated = check_indication_match(drug.get("indications", []), true_condition) or \
-                       check_indication_match(drug.get("indications", []), working_diagnosis)
-        
+        active_cond_text = " ".join(str(c) for c in patient_context.get("active_conditions", []))
+        is_indicated = (
+            check_indication_match(drug.get("indications", []), true_condition)
+            or check_indication_match(drug.get("indications", []), working_diagnosis)
+            or check_indication_match(drug.get("indications", []), active_cond_text)
+        )
+
         # Exception: Symptomatic relief (e.g. Paracetamol for headache or pain)
-        if not is_indicated and dci in ["PARACETAMOL", "PARACÉTAMOL"] and "céphalée" in patient_context.get("symptoms", ""):
+        symptoms_norm = _norm(patient_context.get("symptoms", ""))
+        if not is_indicated and _norm(dci) == "paracetamol" and ("cephalee" in symptoms_norm or "douleur" in symptoms_norm):
             is_indicated = True
 
         if is_indicated:

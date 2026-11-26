@@ -17,10 +17,10 @@ import aio_pika
 import redis.asyncio as aioredis
 from dotenv import load_dotenv
 
+load_dotenv()
+
 from services.llm_engine.rag.dmp_store import dmp_store
 from services.llm_engine.rag.ecos_evaluator import evaluate_ecos_submission
-
-load_dotenv()
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),

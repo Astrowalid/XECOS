@@ -201,8 +201,12 @@ async def submit_case_ordonnance(
             "transcript": history,
             "patient_context": {
                 "patient_name": patient_name,
+                "scenario_id": scenario_id,
                 "true_condition": hidden_pathology,
                 "active_conditions": active_conditions,
+                "symptoms": profile.get("chief_complaint", ""),
+                "has_ulcer": any("ulc" in str(c).lower() for c in active_conditions),
+                "has_asthma": any("asthm" in str(c).lower() for c in active_conditions),
             },
             "submitted_at": submitted_at,
         }

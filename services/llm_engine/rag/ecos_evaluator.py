@@ -88,11 +88,18 @@ def evaluate_ecos_submission(job_data: Dict[str, Any]) -> Dict[str, Any]:
     working_diagnosis = job_data.get("working_diagnosis", "")
     prescriptions = job_data.get("prescriptions", [])
     transcript = job_data.get("transcript", [])
-    patient_context = job_data.get("patient_context", {
+    patient_context = dict(job_data.get("patient_context") or {
         "patient_name": patient_name,
+        "scenario_id": scenario_id,
         "true_condition": "Hypertension artérielle",
-        "active_conditions": ["Hypertension artérielle"]
+        "active_conditions": ["Hypertension artérielle"],
     })
+    patient_context.setdefault("patient_name", patient_name)
+    patient_context.setdefault("scenario_id", scenario_id)
+    if job_data.get("lifestyle_advice"):
+        patient_context.setdefault("lifestyle_advice", job_data["lifestyle_advice"])
+    if working_diagnosis:
+        patient_context.setdefault("working_diagnosis", working_diagnosis)
 
     logger.info("Evaluating ECOS submission for session: %s (Student: %s)", session_id, student_id)
 

@@ -13,11 +13,26 @@ import logging
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
+import unicodedata
 import chromadb
 from chromadb.config import Settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("xecos.dmp_store")
+
+
+def _normalize_text(text: str) -> str:
+    """Uppercase text with accents/diacritics stripped for reliable French/Moroccan matching."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", stripped).strip().upper()
+
+
+def _normalize_dosage(dosage: str) -> str:
+    """Normalize dosage strings across mg, g, mcg/ug/µg/Μg variants."""
+    norm = _normalize_text(dosage).replace(",", ".").replace(" ", "")
+    norm = norm.replace("\u039cG", "MCG").replace("\u00b5G", "MCG").replace("UG", "MCG")
+    return norm
 
 # Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -86,15 +101,15 @@ class DMPVectorStore:
                 monographs = json.load(f)
 
             for m in monographs:
-                dci = m["dci"].upper()
+                dci = _normalize_text(m["dci"])
                 self.monographs_by_dci[dci] = m
                 self.exact_brand_map[dci] = dci
 
                 for b in m.get("moroccan_trade_brands", []):
-                    clean_b = b.strip().upper()
+                    clean_b = _normalize_text(b)
                     self.exact_brand_map[clean_b] = dci
                     # Main brand token (e.g. "VENTOLINE" from "VENTOLINE 100MCG")
-                    first_token = clean_b.split()[0]
+                    first_token = clean_b.split()[0] if clean_b else ""
                     if len(first_token) >= 3 and first_token not in self.exact_brand_map:
                         self.exact_brand_map[first_token] = dci
 
@@ -180,9 +195,13 @@ class DMPVectorStore:
 
     def _vector_search(self, query: str, top_k: int = 2) -> List[Dict[str, Any]]:
         """Internal semantic search over ChromaDB."""
+        total_docs = self.collection.count()
+        if total_docs == 0:
+            return []
+
         results = self.collection.query(
             query_texts=[query.strip()],
-            n_results=top_k
+            n_results=min(top_k, total_docs),
         )
 
         formatted_results = []
@@ -216,9 +235,9 @@ class DMPVectorStore:
         if not query or not query.strip():
             return []
 
-        clean_q = query.strip().upper()
+        clean_q = _normalize_text(query)
         # Remove common dosage strings (e.g. "Amlor 5mg" -> "AMLOR")
-        base_name = re.sub(r"\b\d+([.,]\d+)?\s*(MG|G|MCG|ML|%|UI)\b", "", clean_q).strip()
+        base_name = re.sub(r"\b\d+([.,]\d+)?\s*(MG|G|MCG|UG|ML|%|UI)\b", "", clean_q).strip()
         tokens = base_name.split()
 
         # Step 1: Check exact brand / DCI map
@@ -270,8 +289,8 @@ class DMPVectorStore:
         # Check if prescribed dosage matches Moroccan market strengths
         is_dosage_valid = True
         if prescribed_dosage and drug["authorized_dosages_morocco"]:
-            norm_prescribed = prescribed_dosage.upper().replace(" ", "")
-            valid_doses_norm = [d.upper().replace(" ", "") for d in drug["authorized_dosages_morocco"]]
+            norm_prescribed = _normalize_dosage(prescribed_dosage)
+            valid_doses_norm = [_normalize_dosage(d) for d in drug["authorized_dosages_morocco"]]
             is_dosage_valid = any(norm_prescribed in vd or vd in norm_prescribed for vd in valid_doses_norm)
 
         drug["prescribed_dosage_authorized_in_morocco"] = is_dosage_valid

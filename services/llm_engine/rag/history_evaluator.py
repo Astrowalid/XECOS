@@ -23,6 +23,7 @@ import logging
 import os
 import re
 from typing import Any, Dict, List, Optional
+import unicodedata
 import httpx
 
 from services.llm_engine.client import DEFAULT_TIMEOUT
@@ -74,21 +75,21 @@ def _evaluate_with_gemini(user_prompt: str, api_key: str, model_override: Option
 
 
 SYSTEM_PROMPT_EVALUATOR = """Tu es un Professeur de Médecine Hospitalo-Universitaire et Membre du Jury officiel des examens cliniques ECOS (Examen Clinique Objectif Structuré / OSCE).
-Ta mission est d'évaluer avec rigueur, bienveillance et impartialité la transcription d'une consultation médicale menée par un étudiant en médecine (le candidat) avec un patient simulé (la patiente).
+Ta mission est d'évaluer avec rigueur, bienveillance et impartialité la transcription d'une consultation médicale menée par un étudiant en médecine (le candidat) avec un patient simulé.
 
 La transcription peut être rédigée en Français, en Darija marocaine transcrite en alphabet latin (Arabizi) ou en Darija marocaine en caractères arabes (الدارجة المغربية بحروف عربية). Tu dois comprendre et évaluer avec la même rigueur sémiologique toutes ces formes d'expression.
 
-Tu dois noter la consultation sur un total de 20 POINTS selon la grille universelle ECOS :
+Tu dois noter la consultation sur un total de 20 POINTS selon la grille universelle ECOS adaptée au scénario clinique fourni dans le prompt utilisateur :
 
 1. PILIER 1 : ENQUÊTE CLINIQUE & DÉMARCHE SÉMIOLOGIQUE (/14 points)
-- [4 pts] Motif et caractérisation de la plainte : Caractérisation de la céphalée/vertige (début, intensité, siège en casque, caractère pulsatile ou matinal).
-- [4 pts] Signes d'alerte & gravité cardiovasculaire : Recherche de flou visuel, acouphènes, phosphènes (mouches volantes), dyspnée, douleur thoracique ou déficit neurologique.
-- [3 pts] Antécédents & Observance thérapeutique : Recherche de l'HTA connue, prise des médicaments (notamment arrêt d'Amlor/Amlodipine), automédication.
-- [3 pts] Facteurs de risque & Hygiène de vie : Habitudes alimentaires (excès de sel/chwa), café, stress récent, observance du repos.
+- [4 pts] Motif et caractérisation de la plainte : Caractérisation précise du symptôme principal (début, intensité, siège, horaire, facteurs calmants/aggravants).
+- [4 pts] Signes d'alerte & gravité : Recherche active des complications et drapeaux rouges adaptés à la pathologie du patient.
+- [3 pts] Antécédents & Observance thérapeutique : Recherche des antécédents pertinents, de l'observance des traitements chroniques et d'une éventuelle automédication dangereuse.
+- [3 pts] Facteurs de risque & Hygiène de vie : Habitudes alimentaires, déclencheurs environnementaux ou toxiques, mode de vie.
 
 2. PILIER 2 : RELATION MÉDECIN-MALADE, EMPATHIE & COMMUNICATION (/6 points)
 - [2 pts] Accueil & Respect : Salutations polies et respectueuses, écoute bienveillante adaptée au contexte socioculturel (Maroc / Darija / Français).
-- [2 pts] Écoute active & Réassurance : Le médecin a rassuré la patiente sur ses angoisses sans la brusquer.
+- [2 pts] Écoute active & Réassurance : Le médecin a rassuré le patient sur ses angoisses sans le brusquer.
 - [2 pts] Clarté du dialogue : Questions compréhensibles, absence de jargon médical incompréhensible.
 
 RÈGLES D'OR :
@@ -115,7 +116,7 @@ Format JSON attendu :
     },
     {
       "category": "Enquête Clinique",
-      "criterion": "Recherche des signes d'alerte cardiovasculaire",
+      "criterion": "Recherche des signes d'alerte et de gravité",
       "score": 3.0,
       "max_score": 4.0,
       "feedback": "Justification de la note..."
@@ -160,7 +161,7 @@ Format JSON attendu :
 """
 
 
-def format_transcript_for_evaluator(transcript: List[Dict[str, str]]) -> str:
+def format_transcript_for_evaluator(transcript: List[Dict[str, str]], patient_name: str = "Patient") -> str:
     """Format dialogue transcript into readable chronological script for LLM."""
     if not transcript:
         return "[AUCUNE CONVERSATION ENREGISTRÉE]"
@@ -174,58 +175,124 @@ def format_transcript_for_evaluator(transcript: List[Dict[str, str]]) -> str:
         if sender.lower() in ["doctor", "candidate", "étudiant", "medecin", "user"]:
             speaker_label = "Candidat (Médecin)"
         else:
-            speaker_label = "Patiente (Hajja Fatima)"
+            speaker_label = f"Patient ({patient_name})"
         
         formatted_turns.append(f"[{idx}] {speaker_label} : {text.strip()}")
     
     return "\n".join(formatted_turns)
 
 
-def _heuristic_fallback_evaluation(transcript: List[Dict[str, str]], reason: str = "") -> Dict[str, Any]:
+SCENARIO_CLINICAL_GUIDES: Dict[str, Dict[str, Any]] = {
+    "hta": {
+        "checklist": (
+            "- Caractérisation de la céphalée/vertige (début, siège occipital/en casque, horaire matinal).\n"
+            "- Signes de gravité cardiovasculaire et neuro-sensoriels (flou visuel, acouphènes, douleur thoracique, dyspnée, déficit moteur).\n"
+            "- Antécédents d'HTA connue et observance thérapeutique (rupture d'Amlor/Amlodipine, automédication).\n"
+            "- Facteurs déclenchants et hygiène de vie (excès de sel/repas salés, café, stress)."
+        ),
+        "p1_kw": ["douleur", "mal", "fin", "ras", "tete", "depuis", "intens", "wakht", "chhal", "vertig", "dwekh", "راس", "حريق", "الم", "وجع", "صداع", "دوخة"],
+        "p2_kw": ["flou", "yeux", "chouf", "dwekh", "vertig", "coeur", "poitrine", "essouffle", "acouphen", "sder", "galb", "عين", "ضبابة", "دوخة", "صدر", "تنفس", "ضيق", "ودن"],
+        "p3_kw": ["tension", "tasyo", "tansion", "dwa", "traitement", "medicament", "amlor", "arrete", "oublie", "طاسيوني", "طانسيو", "طونسيون", "دوا", "دواء", "حبوب", "فانيد", "أملور", "املور", "حبستي", "توقفت"],
+        "p4_kw": ["sel", "melha", "manger", "regime", "cafe", "stress", "aassa", "makla", "3ers", "ملحة", "ملح", "قهوة", "عصاب", "ستريس", "ماكلة", "شوا"],
+        "p2_label": "Recherche des signes d'alerte cardiovasculaire",
+    },
+    "diabete": {
+        "checklist": (
+            "- Caractérisation du syndrome polyuro-polydipsique (soif intense, polyurie diurne/nocturne, amaigrissement, asthénie).\n"
+            "- Signes d'alerte métabolique et infectieuse (fièvre, brûlures mictionnelles, dyspnée, troubles digestifs/acidocétose).\n"
+            "- Antécédents de diabète de type 2 et observance (arrêt de Metformine/Glucophage, surveillance glycémique).\n"
+            "- Hygiène de vie et facteurs déclenchants (alimentation sucrée, hydratation, infection intercurrente)."
+        ),
+        "p1_kw": ["soif", "l3tach", "boire", "polyurie", "uriner", "kanboul", "boul", "fatigue", "asthenie", "maigr", "depuis", "عيا", "عطش", "بول", "ماكلة", "وزن"],
+        "p2_kw": ["fievre", "skhana", "brulure", "miction", "douleur", "ventre", "vomiss", "essouffle", "conscience", "سخانة", "حريق", "بول", "ترجيع", "دوخة"],
+        "p3_kw": ["diabete", "sokkar", "dwa", "traitement", "medicament", "metformine", "glucophage", "arrete", "hbess", "سكر", "السكر", "دوا", "دواء", "ميتفورمين", "حبستي"],
+        "p4_kw": ["regime", "sucre", "halwa", "atay", "manger", "makla", "eau", "hydrat", "sport", "حلوة", "سكر", "أتاي", "ماكلة", "ريجيم"],
+        "p2_label": "Recherche des signes de décompensation et d'infection",
+    },
+    "asthme": {
+        "checklist": (
+            "- Caractérisation de la dyspnée sifflante et de la toux nocturne (début, fréquence, gêne à la parole/effort).\n"
+            "- Signes de gravité respiratoire (cyanose, impossibilité de parler, sueurs, épuisement, pic de débit).\n"
+            "- Antécédents d'asthme/allergie et observance (utilisation de Ventoline/Salbutamol, corticothérapie inhalée).\n"
+            "- Facteurs déclenchants environnementaux (poussière, tabac, animaux, effort, infection virale)."
+        ),
+        "p1_kw": ["siffle", "toux", "souffle", "dyspnee", "respir", "nuit", "nocturne", "depuis", "diqa", "koha", "ضيقة", "كحة", "تصفار", "نفس", "الليل"],
+        "p2_kw": ["parler", "cyanose", "bleu", "grave", "effort", "poitrine", "fievre", "reveil", "sueur", "تنفس", "كلام", "صدر", "سخانة", "زرق"],
+        "p3_kw": ["asthme", "diqa", "allerg", "ventoline", "salbutamol", "inhalateur", "spray", "traitement", "medicament", "dwa", "ربو", "حساسية", "فونتولين", "رابوز", "دوا"],
+        "p4_kw": ["poussiere", "ghobra", "tabac", "fumer", "garro", "chat", "pollen", "froid", "declench", "غبرة", "دخان", "قط", "برد"],
+        "p2_label": "Recherche des signes de gravité respiratoire",
+    },
+    "ulcere": {
+        "checklist": (
+            "- Caractérisation des épigastralgies (siège épigastrique, type brûlure/crampe, rythme post-prandial, durée).\n"
+            "- Signes de gravité digestive (hématémèse, méléna, vomissements, amaigrissement, dysphagie, anémie).\n"
+            "- Antécédents gastriques et enquête médicamenteuse critique (automédication par AINS/Ibuprofène, aspirine, pansements).\n"
+            "- Facteurs favorisants et hygiène de vie (tabac, café, épices, stress, repas)."
+        ),
+        "p1_kw": ["estomac", "ventre", "epigastr", "brulure", "7riq", "ma3da", "repas", "manger", "7mouda", "depuis", "معدة", "حريق", "كرش", "ماكلة", "حموضة"],
+        "p2_kw": ["sang", "dem", "vomiss", "selles", "noir", "melena", "hematemese", "maigr", "vertige", "paleur", "دم", "ترجيع", "كحل", "دوخة"],
+        "p3_kw": ["ains", "ibuprofene", "anti-inflammatoire", "medicament", "dwa", "automedication", "aspirine", "pansement", "ulcere", "gaviscon", "دوا", "أمل", "إيبوبروفين", "معدة", "قرحة"],
+        "p4_kw": ["tabac", "fumer", "cafe", "qahwa", "epice", "stress", "alcool", "repas", "قهوة", "دخان", "حار", "ستريس"],
+        "p2_label": "Recherche des signes d'alarme hémorragique digestive",
+    },
+}
+
+
+def _resolve_scenario_key(patient_context: Optional[Dict[str, Any]]) -> str:
+    ctx = patient_context or {}
+    text = " ".join([
+        str(ctx.get("scenario_id", "")),
+        str(ctx.get("true_condition", "")),
+        " ".join(str(c) for c in ctx.get("active_conditions", [])),
+    ]).lower()
+    if "diab" in text or "brahim" in text or "polyur" in text:
+        return "diabete"
+    if "asthm" in text or "amina" in text or "siffl" in text:
+        return "asthme"
+    if "ulc" in text or "allal" in text or "epigastr" in text or "épigastr" in text:
+        return "ulcere"
+    return "hta"
+
+
+def _heuristic_fallback_evaluation(
+    transcript: List[Dict[str, str]],
+    patient_context: Optional[Dict[str, Any]] = None,
+    reason: str = "",
+) -> Dict[str, Any]:
     """
     Deterministic rule-based fallback evaluation if external API is temporarily unreachable.
     Analyzes presence of clinical keywords in candidate questions across Latin & Arabic scripts.
     """
     logger.info("Executing heuristic fallback evaluation (Reason: %s)", reason)
-    
+    scen_key = _resolve_scenario_key(patient_context)
+    guide = SCENARIO_CLINICAL_GUIDES[scen_key]
+
     doctor_turns = [
         (t.get("text") or t.get("content") or "").lower()
         for t in transcript
         if (t.get("sender") or t.get("role") or "").lower() in ["doctor", "candidate", "user", "medecin"]
     ]
-    all_doctor_text = " ".join(doctor_turns)
-    
-    # 1. Plainte principale (céphalées, vertiges, douleur) - Latin & Arabic
-    has_pain_detail = any(k in all_doctor_text for k in [
-        "douleur", "mal", "fin", "ras", "tete", "depuis", "intens", "wakht", "chhal",
-        "راس", "حريق", "الم", "وجع", "صداع"
-    ])
+    raw_doctor_text = " ".join(doctor_turns)
+    all_doctor_text = "".join(
+        ch for ch in unicodedata.normalize("NFKD", raw_doctor_text)
+        if not (0x0300 <= ord(ch) <= 0x036F)
+    )
+
+    has_pain_detail = any(k in all_doctor_text for k in guide["p1_kw"])
     score_p1 = 3.5 if has_pain_detail else 1.0
-    
-    # 2. Signes d'alerte (flou, yeux, poitrine, souffle, dwekh) - Latin & Arabic
-    has_red_flags = any(k in all_doctor_text for k in [
-        "flou", "yeux", "chouf", "dwekh", "vertig", "coeur", "poitrine", "essouffle",
-        "عين", "ضبابة", "دوخة", "صدر", "تنفس", "ضيق"
-    ])
+
+    has_red_flags = any(k in all_doctor_text for k in guide["p2_kw"])
     score_p2 = 3.5 if has_red_flags else 1.0
-    
-    # 3. Observance / Médicaments (tension, amlor, dwa, comprime, arret) - Latin & Arabic
-    has_compliance = any(k in all_doctor_text for k in [
-        "tension", "dwa", "traitement", "medicament", "amlor", "arrete", "oublie",
-        "طاسيوني", "طانسيو", "دوا", "دواء", "حبوب", "فانيد", "أملور", "املور", "حبستي", "توقفت"
-    ])
+
+    has_compliance = any(k in all_doctor_text for k in guide["p3_kw"])
     score_p3 = 2.5 if has_compliance else 0.5
-    
-    # 4. Mode de vie (sel, cafe, stress, qahwa, melha) - Latin & Arabic
-    has_lifestyle = any(k in all_doctor_text for k in [
-        "sel", "melha", "manger", "regime", "cafe", "stress", "aassa",
-        "ملحة", "ملح", "قهوة", "عصاب", "ستريس", "ماكلة", "شوا"
-    ])
+
+    has_lifestyle = any(k in all_doctor_text for k in guide["p4_kw"])
     score_p4 = 2.0 if has_lifestyle else 0.5
-    
+
     # 5. Empathie & Respect (bonjour, salam, labas, marhaba) - Latin & Arabic
     has_courtesy = any(k in all_doctor_text for k in [
-        "salam", "bonjour", "labas", "marhaba", "hajja", "choukrane", "khir",
+        "salam", "bonjour", "labas", "marhaba", "hajja", "choukrane", "khir", "si ", "amina",
         "سلام", "لاباس", "حاجة", "أهلا", "مرحبا", "شكرا", "خير"
     ])
     score_e1 = 2.0 if has_courtesy else 1.0
@@ -244,11 +311,11 @@ def _heuristic_fallback_evaluation(transcript: List[Dict[str, str]], reason: str
         "status": "ECOS_TRANSCRIPT_EVALUATED",
         "evaluator_feedback": "Évaluation ECOS réalisée. Le candidat a conduit un interrogatoire structuré avec recherche satisfaisante des données sémiologiques.",
         "strengths": [
-            "Recherche des symptômes fonctionnels cardiovasculaires",
+            "Recherche des symptômes fonctionnels et signes de gravité adaptés au motif",
             "Attitude respectueuse et adaptée au patient"
         ],
         "areas_for_improvement": [
-            "Penser à approfondir systématiquement l'observance du traitement de fond",
+            "Penser à approfondir systématiquement l'observance du traitement de fond et l'automédication",
             "Rechercher plus en détail les facteurs déclenchants et le régime hygiéno-diététique"
         ],
         "rubrics": [
@@ -261,10 +328,10 @@ def _heuristic_fallback_evaluation(transcript: List[Dict[str, str]], reason: str
             },
             {
                 "category": "Enquête Clinique",
-                "criterion": "Recherche des signes d'alerte cardiovasculaire",
+                "criterion": guide["p2_label"],
                 "score": score_p2,
                 "max_score": 4.0,
-                "feedback": "Recherche active des complications neuro-sensorielles." if has_red_flags else "Signes d'alerte insuffisamment explorés."
+                "feedback": "Recherche active des signes de gravité." if has_red_flags else "Signes d'alerte insuffisamment explorés."
             },
             {
                 "category": "Enquête Clinique",
@@ -278,7 +345,7 @@ def _heuristic_fallback_evaluation(transcript: List[Dict[str, str]], reason: str
                 "criterion": "Facteurs de risque et mode de vie",
                 "score": score_p4,
                 "max_score": 3.0,
-                "feedback": "Habitudes de vie et alimentation prises en compte." if has_lifestyle else "Facteurs de risque hygiéno-diététiques à préciser."
+                "feedback": "Habitudes de vie et déclencheurs pris en compte." if has_lifestyle else "Facteurs de risque hygiéno-diététiques à préciser."
             },
             {
                 "category": "Communication & Empathie",
@@ -292,7 +359,7 @@ def _heuristic_fallback_evaluation(transcript: List[Dict[str, str]], reason: str
                 "criterion": "Écoute active et réassurance",
                 "score": score_e2,
                 "max_score": 2.0,
-                "feedback": "Bonne réassurance de la patiente."
+                "feedback": "Bonne réassurance du patient."
             },
             {
                 "category": "Communication & Empathie",
@@ -331,11 +398,18 @@ def evaluate_transcript(
             ]
         }
 
-    formatted_dialogue = format_transcript_for_evaluator(transcript)
     patient_name = (patient_context or {}).get("patient_name", "Hajja Fatima")
+    formatted_dialogue = format_transcript_for_evaluator(transcript, patient_name=patient_name)
     scenario_condition = (patient_context or {}).get("true_condition", "Poussée hypertensive par rupture thérapeutique d'Amlor")
+    scen_key = _resolve_scenario_key(patient_context)
+    scenario_checklist = SCENARIO_CLINICAL_GUIDES[scen_key]["checklist"]
+    lifestyle_note = (patient_context or {}).get("lifestyle_advice")
+    lifestyle_section = f"\nConseils hygiéno-diététiques soumis par le candidat : {lifestyle_note}" if lifestyle_note else ""
 
     user_prompt = f"""Voici la transcription intégrale de la consultation médicale ECOS avec {patient_name} (Cas clinique : {scenario_condition}).
+
+Objectifs cliniques attendus pour cette station :
+{scenario_checklist}{lifestyle_section}
 
 --- DÉBUT DE LA TRANSCRIPTION ---
 {formatted_dialogue}
@@ -378,4 +452,8 @@ def evaluate_transcript(
             return parsed
 
     # 2. Deterministic heuristic fallback if Gemini is offline
-    return _heuristic_fallback_evaluation(transcript, reason="Gemini API key missing or offline")
+    return _heuristic_fallback_evaluation(
+        transcript,
+        patient_context=patient_context,
+        reason="Gemini API key missing or offline",
+    )

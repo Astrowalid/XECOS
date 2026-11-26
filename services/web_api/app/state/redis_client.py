@@ -22,11 +22,17 @@ class RedisSessionManager:
     def client(self) -> aioredis.Redis | None:
         return self.redis
 
+    def _serialize_hash_fields(self, fields: dict[str, Any]) -> dict[str, str]:
+        return {
+            k: json.dumps(v) if (v is None or isinstance(v, (dict, list, bool))) else str(v)
+            for k, v in fields.items()
+        }
+
     async def update_patient_profile(self, session_id: str, fields: dict[str, Any]) -> None:
         """Update specific fields in patient profile hash."""
         if not self.redis:
             raise RuntimeError("Redis client not initialized")
-        mapping = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in fields.items()}
+        mapping = self._serialize_hash_fields(fields)
         key = self._profile_key(session_id)
         await self.redis.hset(key, mapping=mapping)
 
@@ -92,7 +98,7 @@ class RedisSessionManager:
             raise RuntimeError("Redis client not initialized")
 
         # Convert non-string values to JSON strings for Redis hash storage
-        mapping = {k: json.dumps(v) if isinstance(v, (dict, list)) else str(v) for k, v in profile_data.items()}
+        mapping = self._serialize_hash_fields(profile_data)
         key = self._profile_key(session_id)
         await self.redis.hset(key, mapping=mapping)
         logger.info("Saved patient profile for session: %s", session_id)

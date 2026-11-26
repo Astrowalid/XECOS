@@ -47,8 +47,8 @@ except ImportError:
     pass
 
 # Environment & Model configurations
-DEFAULT_OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-DEFAULT_MODEL = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
+DEFAULT_OLLAMA_HOST = os.getenv("OLLAMA_HOST") or os.getenv("OLLAMA_NODE_A_URL", "http://localhost:11434")
+DEFAULT_MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
 GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
 
 try:

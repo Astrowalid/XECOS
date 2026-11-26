@@ -113,12 +113,15 @@ def load_system_prompt(
         p_age = profile.get("patient_age", 45)
         complaint = profile.get("chief_complaint", "")
         pathology = profile.get("hidden_pathology", "")
+        conditions = profile.get("active_conditions") or []
+        cond_str = f"Known conditions: {', '.join(str(c) for c in conditions)}.\n" if conditions else ""
         return (
             f"You are roleplaying as {p_name}, a {p_age}-year-old Moroccan patient consulting a doctor.\n"
-            f"Target consultation language/dialect: {dialect}.\n"
+            f"Target consultation language/dialect: {dialect}. Mirror the doctor's script (French, Arabizi Darija, or Arabic-script Darija).\n"
             f"Chief complaint: {complaint}.\n"
+            f"{cond_str}"
             f"Underlying clinical reality (reveal progressively only when asked relevant questions): {pathology}.\n"
-            "Keep answers authentic, natural, concise (1 to 3 sentences), and never break character."
+            "Keep answers authentic, natural, concise (1 to 2 sentences), and never break character."
         )
 
     # Default fallback to hajja_fatima.txt
@@ -177,16 +180,20 @@ async def stream_chat_response(
                     if resp.status_code == 200:
                         handled_by = resp.headers.get("X-Handled-By", "ai_dispatcher")
                         async for line in resp.aiter_lines():
-                            if line:
-                                yield f"{line}\n\n"
-                                if line.startswith("data: "):
-                                    try:
-                                        chunk = json.loads(line[6:].strip())
-                                        tok = chunk.get("token")
-                                        if tok:
-                                            accumulated_response.append(tok)
-                                    except Exception:
-                                        pass
+                            if not line:
+                                continue
+                            if line.startswith(": x-handled-by:"):
+                                handled_by = line.split(":", 2)[2].strip() or handled_by
+                                continue
+                            yield f"{line}\n\n"
+                            if line.startswith("data: "):
+                                try:
+                                    chunk = json.loads(line[6:].strip())
+                                    tok = chunk.get("token")
+                                    if tok:
+                                        accumulated_response.append(tok)
+                                except Exception:
+                                    pass
                         dispatcher_success = len(accumulated_response) > 0
                     else:
                         logger.warning("AI Dispatcher responded with HTTP %d, falling back...", resp.status_code)
