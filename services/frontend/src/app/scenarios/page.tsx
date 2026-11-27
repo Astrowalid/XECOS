@@ -137,7 +137,7 @@ export default function ScenariosHubPage() {
     } catch (e) {
       console.error('Failed to set scenario in storage', e);
     }
-    router.push(`/?scenarioId=${scenario.id}`);
+    router.push(`/simulation?scenarioId=${scenario.id}`);
   };
 
   const filteredScenarios = scenarios.filter((s) => {

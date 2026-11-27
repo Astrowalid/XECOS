@@ -197,7 +197,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#0B132B] border border-cyan-100/80 dark:border-slate-800 rounded-2xl w-full max-w-xl md:max-w-2xl shadow-2xl dark:shadow-[0_25px_60px_rgba(0,0,0,0.7)] overflow-hidden flex flex-col max-h-[92vh] transition-all">
+      <div className="bg-white dark:bg-[#0B132B] border border-cyan-100/80 dark:border-slate-800 rounded-2xl w-full max-w-xl md:max-w-2xl shadow-2xl dark:shadow-[0_25px_60px_rgba(0,0,0,0.7)] overflow-y-auto max-h-[92vh] flex flex-col transition-all">
         
         {/* Header - Styled like New Prescription popup */}
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-white dark:bg-[#0B132B]/90">
@@ -224,8 +224,8 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
           </button>
         </div>
 
-        {/* Form Body - Scrollable content matching picture layout */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
+        {/* Form Body - Clean single modal without inner scrollbar */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
           
           {/* 1. Patient */}
           <div className="space-y-1.5">

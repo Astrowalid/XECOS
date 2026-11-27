@@ -1,0 +1,199 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/Header';
+import { DoorBriefingView } from '@/components/DoorBriefingView';
+import { ConsultationStream } from '@/components/ConsultationStream';
+import { ScratchpadPanel } from '@/components/ScratchpadPanel';
+import { OrdonnanceModal } from '@/components/OrdonnanceModal';
+import { TimeUpModal } from '@/components/TimeUpModal';
+import { ScorecardModal } from '@/components/ScorecardModal';
+import { ConsultationSession, PatientProfile, Dialect, StationView, EcosScorecard } from '@/types/clinical';
+import { Scenario } from '@/types/auth';
+
+const defaultHajjaFatima: PatientProfile = {
+  sessionId: 'test-session-123',
+  patientName: 'Hajja Fatima',
+  patientAge: 58,
+  chiefComplaint: 'Sda3 f rasi w dwekh (Céphalées occipitales et vertiges rotatoires)',
+  hiddenPathology: 'Hypertension artérielle mal équilibrée (Rupture thérapeutique)',
+  dialect: 'darija',
+  vitals: {
+    bloodPressure: '175/105 mmHg',
+    heartRate: 88,
+    temperature: 36.8,
+    oxygenSaturation: 98,
+    bloodSugar: '1.42 g/L',
+    respiratoryRate: 18,
+  },
+};
+
+export default function ClinicalStationPage() {
+  const router = useRouter();
+  const [stationView, setStationView] = useState<StationView>('door');
+  const [scenarioTitle, setScenarioTitle] = useState('Station 01 — Céphalées et vertiges');
+  const [patient, setPatient] = useState<PatientProfile>(defaultHajjaFatima);
+
+  // Modals
+  const [isOrdonnanceOpen, setIsOrdonnanceOpen] = useState(false);
+  const [isTimeUpModalOpen, setIsTimeUpModalOpen] = useState(false);
+  const [isScorecardOpen, setIsScorecardOpen] = useState(false);
+  const [activeScorecard, setActiveScorecard] = useState<EcosScorecard | null>(null);
+
+  // 8-minute ECOS countdown timer (480 seconds)
+  const [timerSeconds, setTimerSeconds] = useState(480);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+
+  // Restore scenario from sessionStorage if student navigated from /scenarios
+  useEffect(() => {
+    try {
+      const storedScen = sessionStorage.getItem('current_scenario');
+      if (storedScen) {
+        const scen: Scenario = JSON.parse(storedScen);
+        setScenarioTitle(scen.title);
+        setPatient({
+          sessionId: `sess_${scen.id}_${Date.now().toString(36)}`,
+          patientName: scen.patient_name,
+          patientAge: scen.patient_age,
+          chiefComplaint: scen.chief_complaint,
+          dialect: scen.target_dialect,
+          vitals: scen.vitals || {
+            bloodPressure: '130/80 mmHg',
+            heartRate: 80,
+            temperature: 37.0,
+            oxygenSaturation: 98,
+          },
+        });
+      }
+    } catch (e) {
+      console.error('Failed to parse scenario from storage', e);
+    }
+  }, []);
+
+  // Timer countdown hook
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (isTimerRunning && timerSeconds > 0) {
+      interval = setInterval(() => {
+        setTimerSeconds((prev) => {
+          if (prev <= 1) {
+            setIsTimerRunning(false);
+            setIsTimeUpModalOpen(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isTimerRunning, timerSeconds]);
+
+  const handleEnterRoom = () => {
+    setStationView('room');
+    setIsTimerRunning(true);
+  };
+
+  const handleUpdateDialect = (newDialect: Dialect) => {
+    setPatient((prev) => ({
+      ...prev,
+      dialect: newDialect,
+    }));
+  };
+
+  const handleAddExtraTime = (extraSeconds: number) => {
+    setTimerSeconds((prev) => prev + extraSeconds);
+    setIsTimerRunning(true);
+    setIsTimeUpModalOpen(false);
+  };
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors">
+      <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
+        
+        {/* Simplified Header: Scenario title, Language switch, 8-min Timer */}
+        <Header
+          currentView={stationView}
+          scenarioTitle={scenarioTitle}
+          patientName={patient.patientName}
+          dialect={patient.dialect}
+          onUpdateDialect={handleUpdateDialect}
+          timerSeconds={timerSeconds}
+          isTimerRunning={isTimerRunning}
+          onTimerClick={() => {
+            if (timerSeconds === 0) {
+              setIsTimeUpModalOpen(true);
+            }
+          }}
+        />
+
+        {/* Dynamic Station View */}
+        {stationView === 'door' ? (
+          /* Step 1: Pas de Porte Briefing */
+          <DoorBriefingView
+            patient={patient}
+            onEnterRoom={handleEnterRoom}
+          />
+        ) : (
+          /* Step 2: 2-Column ECOS Consultation Room */
+          <div className="flex-1 flex flex-col lg:flex-row h-full min-w-0 overflow-hidden">
+            
+            {/* Column 1: Live Dialogue (65% width on desktop) */}
+            <div className="w-full lg:w-[65%] h-full min-w-0 flex flex-col overflow-hidden">
+              <ConsultationStream
+                key={`${patient.sessionId}-${patient.dialect}`}
+                patient={patient}
+                useLiveBackend={true}
+                backendUrl="/api/v1/chat/message"
+                onUpdateDialect={handleUpdateDialect}
+              />
+            </div>
+
+            {/* Column 2: Doctor's Brouillon / Scratchpad (35% width on desktop) */}
+            <div className="w-full lg:w-[35%] h-full shrink-0 flex flex-col overflow-hidden">
+              <ScratchpadPanel
+                onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
+              />
+            </div>
+
+          </div>
+        )}
+
+      </div>
+
+      {/* Ordonnance Modal */}
+      <OrdonnanceModal
+        isOpen={isOrdonnanceOpen}
+        onClose={() => setIsOrdonnanceOpen(false)}
+        patient={patient}
+        onViewScorecard={(scorecard) => {
+          setActiveScorecard(scorecard);
+          setIsScorecardOpen(true);
+        }}
+      />
+
+      {/* Time Up Modal (8-min end of station) */}
+      <TimeUpModal
+        isOpen={isTimeUpModalOpen}
+        onClose={() => setIsTimeUpModalOpen(false)}
+        onOpenOrdonnance={() => setIsOrdonnanceOpen(true)}
+        onAddExtraTime={handleAddExtraTime}
+        patient={patient}
+      />
+
+      {/* Scorecard Radar Modal */}
+      <ScorecardModal
+        isOpen={isScorecardOpen}
+        onClose={() => setIsScorecardOpen(false)}
+        scorecard={activeScorecard}
+        onRestartStation={() => {
+          setStationView('door');
+          setTimerSeconds(480);
+          setIsTimerRunning(false);
+        }}
+      />
+    </div>
+  );
+}
