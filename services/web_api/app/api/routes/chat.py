@@ -1,8 +1,10 @@
 import asyncio
+from datetime import datetime, timezone
 import json
 import logging
 from collections.abc import AsyncGenerator
 from pathlib import Path
+from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -74,9 +76,16 @@ def get_mock_tokens(message: str, dialect: str, history_len: int) -> list[str]:
     return tokens
 
 
-def load_system_prompt(dialect: str = "darija", scenario_name: str = "hajja_fatima") -> str:
-    """Load system prompt lock for the patient consultation."""
-    prompt_names = [f"{scenario_name}.txt", "hajja_fatima.txt"]
+def load_system_prompt(
+    dialect: str = "darija",
+    scenario_name: str = "hajja_fatima",
+    profile: dict[str, Any] | None = None,
+) -> str:
+    """Load system prompt lock for the patient consultation, honoring scenario profile."""
+    prompt_candidates: list[str] = []
+    if profile and profile.get("prompt_file"):
+        prompt_candidates.append(str(profile["prompt_file"]))
+    prompt_candidates.append(f"{scenario_name}.txt")
 
     candidate_dirs = [
         Path("prompts"),
@@ -85,7 +94,7 @@ def load_system_prompt(dialect: str = "darija", scenario_name: str = "hajja_fati
         Path(__file__).resolve().parent.parent.parent.parent / "prompts",
     ]
 
-    for name in prompt_names:
+    for name in prompt_candidates:
         for base_dir in candidate_dirs:
             p = base_dir / name
             if p.is_file():
@@ -96,6 +105,35 @@ def load_system_prompt(dialect: str = "darija", scenario_name: str = "hajja_fati
                         return content
                 except Exception as err:
                     logger.warning("Error reading prompt from %s: %s", p, err)
+
+    # If a specific non-default scenario profile is stored in Redis without a dedicated prompt file,
+    # synthesize a tailored clinical persona prompt from the scenario facts.
+    if profile and profile.get("patient_name"):
+        p_name = profile.get("patient_name", "Patient")
+        p_age = profile.get("patient_age", 45)
+        complaint = profile.get("chief_complaint", "")
+        pathology = profile.get("hidden_pathology", "")
+        conditions = profile.get("active_conditions") or []
+        cond_str = f"Known conditions: {', '.join(str(c) for c in conditions)}.\n" if conditions else ""
+        return (
+            f"You are roleplaying as {p_name}, a {p_age}-year-old Moroccan patient consulting a doctor.\n"
+            f"Target consultation language/dialect: {dialect}. Mirror the doctor's script (French, Arabizi Darija, or Arabic-script Darija).\n"
+            f"Chief complaint: {complaint}.\n"
+            f"{cond_str}"
+            f"Underlying clinical reality (reveal progressively only when asked relevant questions): {pathology}.\n"
+            "Keep answers authentic, natural, concise (1 to 2 sentences), and never break character."
+        )
+
+    # Default fallback to hajja_fatima.txt
+    for base_dir in candidate_dirs:
+        p = base_dir / "hajja_fatima.txt"
+        if p.is_file():
+            try:
+                content = p.read_text(encoding="utf-8").strip()
+                if content:
+                    return content
+            except Exception:
+                pass
 
     logger.warning("No prompt file found in candidate paths, using fallback.")
     return (
@@ -122,6 +160,7 @@ async def stream_chat_response(
     accumulated_response: list[str] = []
     used_mock_fallback = False
     dispatcher_success = False
+    handled_by = "local_fallback"
 
     try:
         # Step A: Attempt intelligent routing via AI Dispatcher
@@ -139,17 +178,22 @@ async def stream_chat_response(
             async with httpx.AsyncClient(timeout=timeout) as client:
                 async with client.stream("POST", dispatcher_url, json=dispatch_req) as resp:
                     if resp.status_code == 200:
+                        handled_by = resp.headers.get("X-Handled-By", "ai_dispatcher")
                         async for line in resp.aiter_lines():
-                            if line:
-                                yield f"{line}\n\n"
-                                if line.startswith("data: "):
-                                    try:
-                                        chunk = json.loads(line[6:].strip())
-                                        tok = chunk.get("token")
-                                        if tok:
-                                            accumulated_response.append(tok)
-                                    except Exception:
-                                        pass
+                            if not line:
+                                continue
+                            if line.startswith(": x-handled-by:"):
+                                handled_by = line.split(":", 2)[2].strip() or handled_by
+                                continue
+                            yield f"{line}\n\n"
+                            if line.startswith("data: "):
+                                try:
+                                    chunk = json.loads(line[6:].strip())
+                                    tok = chunk.get("token")
+                                    if tok:
+                                        accumulated_response.append(tok)
+                                except Exception:
+                                    pass
                         dispatcher_success = len(accumulated_response) > 0
                     else:
                         logger.warning("AI Dispatcher responded with HTTP %d, falling back...", resp.status_code)
@@ -198,13 +242,23 @@ async def stream_chat_response(
                 yield f"data: {chunk_payload}\n\n"
                 await asyncio.sleep(0.04)
 
-        # Step D: Persist assistant turn to Redis state
+        # Step D: Persist assistant turn and session telemetry to Redis state
         full_text = "".join(accumulated_response)
         await redis_manager.append_dialogue_turn(
             session_id=session_id,
             role="assistant",
             content=full_text,
         )
+        try:
+            await redis_manager.update_patient_profile(
+                session_id,
+                {
+                    "last_active": datetime.now(timezone.utc).isoformat(),
+                    "handled_by": handled_by if dispatcher_success else ("mock_fallback" if used_mock_fallback else "local_engine"),
+                },
+            )
+        except Exception as meta_exc:
+            logger.debug("Could not update session telemetry metadata for %s: %s", session_id, meta_exc)
         logger.info(
             "Persisted assistant turn for session %s to Redis (%d chars, dispatcher=%s, fallback=%s)",
             session_id,
@@ -237,8 +291,13 @@ async def send_chat_message(request: ChatMessageRequest):
     - Records completed assistant message to session:{session_id}:history
     """
     try:
-        # Step 1: Fetch session history prior to current turn
+        # Step 1: Fetch session history and optional profile prior to current turn
         history = await redis_manager.get_dialogue_history(request.session_id)
+        profile = None
+        try:
+            profile = await redis_manager.get_patient_profile(request.session_id)
+        except Exception:
+            profile = None
 
         # Step 2: Persist incoming student message
         await redis_manager.append_dialogue_turn(
@@ -254,7 +313,7 @@ async def send_chat_message(request: ChatMessageRequest):
         )
 
     # Step 3: Load system prompt lock
-    system_prompt = load_system_prompt(request.dialect)
+    system_prompt = load_system_prompt(request.dialect, profile=profile)
 
     # Step 4: Stream response via Server-Sent Events
     return StreamingResponse(

@@ -38,7 +38,7 @@ WORKER_ID = os.getenv("WORKER_ID", "llm_worker_1")
 WORKER_PORT = int(os.getenv("PORT", "8001"))
 PROVIDER = os.getenv("PROVIDER", "groq").lower()  # groq, ollama, mock
 GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
-MODEL_NAME = os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
+MODEL_NAME = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 
 def resolve_groq_api_key(worker_id: str) -> str:
