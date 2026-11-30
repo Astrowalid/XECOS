@@ -61,19 +61,19 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 text-slate-800 dark:text-slate-100 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Medical Brand Header */}
-        <div className="flex justify-center items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <Link href="/" className="flex justify-center items-center gap-3 group">
+          <div className="w-12 h-12 rounded-2xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform">
             <Stethoscope className="w-6 h-6" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Virtual <span className="text-cyan-600 dark:text-cyan-400">ECOS</span>
+              X<span className="text-cyan-600 dark:text-cyan-400">ECOS</span>
             </h1>
             <p className="text-xs uppercase tracking-widest text-slate-400 font-semibold">
               Clinical Simulation Platform
             </p>
           </div>
-        </div>
+        </Link>
 
         <h2 className="mt-6 text-center text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           Connexion Étudiant & Évaluateur

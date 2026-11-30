@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { 
   X, 
-  Search, 
   Trash2, 
   Plus, 
   Pill, 
@@ -25,28 +24,14 @@ export interface MedicationItem {
   instructions: string;
 }
 
-const COMMON_MEDICATIONS = [
-  'Amlodipine 5mg',
-  'Amlodipine 10mg',
-  'Ramipril 5mg',
-  'Ramipril 10mg',
-  'Metformine 1000mg',
-  'Atorvastatine 20mg',
-  'Bisoprolol 2.5mg',
-  'Paracétamol 1g',
-  'Losartan 50mg',
-  'Hydrochlorothiazide 25mg',
-  'Oméprazole 20mg',
-  'Amoxicilline 1g',
-];
-
 const FREQUENCY_OPTIONS = [
-  'Once daily (1x/jour - matin)',
-  'Twice daily (2x/jour - matin & soir)',
-  'Three times daily (3x/jour)',
-  'Every 8 hours',
-  'At bedtime (1x/jour - coucher)',
-  'As needed (Si besoin / PRN)',
+  '1x/jour - matin',
+  '1x/jour - soir',
+  '2x/jour - matin & soir',
+  '3x/jour - matin, midi & soir',
+  'Toutes les 8 heures',
+  'Au coucher',
+  'Si besoin / PRN'
 ];
 
 interface OrdonnanceModalProps {
@@ -62,33 +47,30 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
   patient,
   onViewScorecard,
 }) => {
-  // Form fields matching the target UI design
   const [patientQuery, setPatientQuery] = useState(
     patient ? `${patient.patientName} (${patient.patientAge} ans)` : ''
   );
   const [diagnosis, setDiagnosis] = useState(
     'Poussée hypertensive modérée (Grade 2) secondaire à une rupture thérapeutique'
   );
-  
-  const [medicationSearch, setMedicationSearch] = useState('');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
+  // Directly editable list of medications with free text inputs
   const [medications, setMedications] = useState<MedicationItem[]>([
     {
       id: 'med-1',
       name: 'Amlodipine',
       dosage: '10mg',
-      frequency: 'Once daily',
-      duration: '30 days',
+      frequency: '1x/jour - matin',
+      duration: '30 jours',
       refills: '0',
-      instructions: '1 comprimé le matin au petit-déjeuner. Surveiller la tolérance (œdèmes des chevilles).',
+      instructions: '1 comprimé le matin au petit-déjeuner. Surveiller tolérance (œdèmes).',
     },
     {
       id: 'med-2',
       name: 'Ramipril',
       dosage: '5mg',
-      frequency: 'Once daily',
-      duration: '30 days',
+      frequency: '1x/jour - soir',
+      duration: '30 jours',
       refills: '0',
       instructions: '1 comprimé le soir au coucher.',
     },
@@ -101,19 +83,17 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleAddMedication = (medName: string) => {
+  const handleAddNewMedication = () => {
     const newMed: MedicationItem = {
       id: `med-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      name: medName,
-      dosage: medName.includes(' ') ? medName.split(' ')[1] : '10mg',
-      frequency: 'Once daily',
-      duration: '30 days',
+      name: '',
+      dosage: '',
+      frequency: '1x/jour - matin',
+      duration: '30 jours',
       refills: '0',
       instructions: '',
     };
     setMedications([...medications, newMed]);
-    setMedicationSearch('');
-    setIsSearchOpen(false);
   };
 
   const handleRemoveMedication = (id: string) => {
@@ -129,10 +109,6 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
       medications.map((m) => (m.id === id ? { ...m, [field]: value } : m))
     );
   };
-
-  const filteredMeds = COMMON_MEDICATIONS.filter((m) =>
-    m.toLowerCase().includes(medicationSearch.toLowerCase())
-  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,23 +134,22 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
               category: 'Anamnèse (Histoire de la maladie)',
               criterion:
                 'Exploration de la plainte principale et des céphalées matinales',
-              score: 5,
-              maxScore: 5,
-              feedback: 'Très bonne caractérisation de la céphalée en casque.',
+              score: 9,
+              maxScore: 10,
+              feedback:
+                'Patient interrogé de manière bienveillante et structurée en Darija.',
             },
             {
-              category: 'Anamnèse (Observance)',
-              criterion:
-                "Recherche de l'interruption du traitement antihypertenseur",
-              score: 5,
-              maxScore: 5,
+              category: 'Anamnèse (Histoire de la maladie)',
+              criterion: 'Recherche des facteurs de risque et observance',
+              score: 9,
+              maxScore: 10,
               feedback:
-                "Interruption liée au jeûne/rupture d'approvisionnement bien mise en évidence.",
+                'Rupture de traitement bien dépistée et comprise par l’étudiant.',
             },
             {
               category: 'Pharmacologie & Ordonnance',
-              criterion:
-                'Choix de la bithérapie synergique (Amlodipine + IEC/ARA2)',
+              criterion: 'Choix de la molécule (Guide DMP Maroc) & Posologie',
               score: 9,
               maxScore: 10,
               feedback: 'Prescription conforme aux recommandations ESH/SMC 2024.',
@@ -199,7 +174,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-[#0B132B] border border-cyan-100/80 dark:border-slate-800 rounded-2xl w-full max-w-xl md:max-w-2xl shadow-2xl dark:shadow-[0_25px_60px_rgba(0,0,0,0.7)] overflow-y-auto max-h-[92vh] flex flex-col transition-all">
         
-        {/* Header - Styled like New Prescription popup */}
+        {/* Header - Styled like Prescription popup */}
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-white dark:bg-[#0B132B]/90">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-cyan-50 dark:bg-cyan-950/50 text-cyan-600 dark:text-cyan-400 flex items-center justify-center border border-cyan-100 dark:border-cyan-800/50">
@@ -207,10 +182,10 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 tracking-tight">
-                New Prescription
+                Rédaction de l&apos;Ordonnance Médicale
               </h2>
               <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                Ordonnance médicale • DMP Pharmacologie
+                XECOS • DMP Pharmacologie Maroc
               </p>
             </div>
           </div>
@@ -224,7 +199,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
           </button>
         </div>
 
-        {/* Form Body - Clean single modal without inner scrollbar */}
+        {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           
           {/* 1. Patient */}
@@ -232,121 +207,88 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Patient
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                value={patientQuery}
-                onChange={(e) => setPatientQuery(e.target.value)}
-                placeholder="Search patients..."
-                className="w-full bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 pr-10 text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 dark:focus:border-cyan-400 focus:ring-1 focus:ring-cyan-500/20 transition-all shadow-xs"
-              />
-              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
+            <input
+              type="text"
+              value={patientQuery}
+              onChange={(e) => setPatientQuery(e.target.value)}
+              placeholder="Nom et âge du patient..."
+              className="w-full bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 dark:focus:border-cyan-400 focus:ring-1 focus:ring-cyan-500/20 transition-all shadow-xs"
+            />
           </div>
 
           {/* 2. Diagnosis */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Diagnosis
+              Diagnostic & Hypothèse Clinique
             </label>
             <input
               type="text"
               required
               value={diagnosis}
               onChange={(e) => setDiagnosis(e.target.value)}
-              placeholder="Enter diagnosis"
+              placeholder="Saisissez le diagnostic..."
               className="w-full bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 dark:focus:border-cyan-400 focus:ring-1 focus:ring-cyan-500/20 transition-all shadow-xs"
             />
           </div>
 
-          {/* 3. Add Medications */}
-          <div className="space-y-1.5 relative">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>Add Medications</span>
-              <span className="text-[11px] text-cyan-600 dark:text-cyan-400 font-normal">
-                {medications.length} médicament(s) sélectionné(s)
-              </span>
-            </label>
-            <div className="relative">
-              <input
-                type="text"
-                value={medicationSearch}
-                onChange={(e) => {
-                  setMedicationSearch(e.target.value);
-                  setIsSearchOpen(true);
-                }}
-                onFocus={() => setIsSearchOpen(true)}
-                placeholder="Search medications..."
-                className="w-full bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 pr-10 text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 dark:focus:border-cyan-400 focus:ring-1 focus:ring-cyan-500/20 transition-all shadow-xs"
-              />
-              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Quick Suggestions Dropdown */}
-            {isSearchOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1 z-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-1.5 max-h-48 overflow-y-auto">
-                {filteredMeds.length > 0 ? (
-                  filteredMeds.map((med) => (
-                    <button
-                      key={med}
-                      type="button"
-                      onClick={() => handleAddMedication(med)}
-                      className="w-full text-left px-3 py-2 rounded-lg text-xs sm:text-sm text-slate-700 dark:text-slate-300 hover:bg-cyan-50 dark:hover:bg-cyan-950/50 hover:text-cyan-700 dark:hover:text-cyan-300 flex items-center justify-between transition-colors"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Pill className="w-3.5 h-3.5 text-cyan-500" />
-                        {med}
-                      </span>
-                      <Plus className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                  ))
-                ) : (
-                  <div className="px-3 py-2 text-xs text-slate-400 flex items-center justify-between">
-                    <span>Aucun résultat prédéfini</span>
-                    {medicationSearch.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => handleAddMedication(medicationSearch.trim())}
-                        className="text-cyan-600 dark:text-cyan-400 hover:underline font-medium"
-                      >
-                        Ajouter &ldquo;{medicationSearch}&rdquo;
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* 4. Selected Medications */}
+          {/* 3. Prescription - Saisie directe des médicaments */}
           <div className="space-y-3 pt-1">
-            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Selected Medications
-            </h3>
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Médicaments Prescrits
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Saisissez directement les molécules, dosages et posologies (évalués selon la DMP)
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddNewMedication}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-50 hover:bg-cyan-100 text-cyan-700 dark:bg-cyan-950/60 dark:hover:bg-cyan-900/60 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Ajouter un médicament</span>
+              </button>
+            </div>
 
             {medications.length === 0 ? (
               <div className="border border-dashed border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-slate-400 text-xs">
-                Aucun médicament sélectionné. Utilisez la barre de recherche ci-dessus pour ajouter des molécules.
+                Aucun médicament prescrit. Cliquez sur &ldquo;Ajouter un médicament&rdquo; pour remplir l&apos;ordonnance.
               </div>
             ) : (
-              medications.map((med) => (
+              medications.map((med, index) => (
                 <div
                   key={med.id}
                   className="border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-4 bg-slate-50/50 dark:bg-slate-900/40 relative space-y-3.5 shadow-2xs hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                 >
-                  {/* Card Title & Close Button */}
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-cyan-500"></span>
-                      {med.name}
-                    </span>
+                  {/* Top Bar of item: Name input & Remove */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1 space-y-1">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                        <Pill className="w-3.5 h-3.5 text-cyan-500" />
+                        <span>Médicament #{index + 1} (DCI ou Nom commercial)</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={med.name}
+                        onChange={(e) =>
+                          handleUpdateMedication(med.id, 'name', e.target.value)
+                        }
+                        placeholder="Ex: Amlodipine, Ramipril, Doliprane, Metformine..."
+                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all"
+                      />
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => handleRemoveMedication(med.id)}
-                      className="text-slate-400 hover:text-rose-500 p-1 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                      title="Supprimer ce médicament"
+                      className="text-slate-400 hover:text-rose-500 p-2 mt-5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                      title="Supprimer cette ligne"
                     >
-                      <X className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -362,17 +304,18 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                         onChange={(e) =>
                           handleUpdateMedication(med.id, 'dosage', e.target.value)
                         }
-                        placeholder="e.g. 10mg"
+                        placeholder="Ex: 5mg, 10mg, 1g..."
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all"
                       />
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                        Frequency
+                        Fréquence / Prise
                       </label>
                       <div className="relative">
-                        <select
+                        <input
+                          type="text"
                           value={med.frequency}
                           onChange={(e) =>
                             handleUpdateMedication(
@@ -381,15 +324,9 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                               e.target.value
                             )
                           }
-                          className="w-full appearance-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 pr-8 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all cursor-pointer"
-                        >
-                          {FREQUENCY_OPTIONS.map((f) => (
-                            <option key={f} value={f.split(' ')[0]}>
-                              {f}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          placeholder="Ex: 1x/jour le matin"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all"
+                        />
                       </div>
                     </div>
                   </div>
@@ -398,7 +335,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                        Duration
+                        Durée du traitement
                       </label>
                       <input
                         type="text"
@@ -406,14 +343,14 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                         onChange={(e) =>
                           handleUpdateMedication(med.id, 'duration', e.target.value)
                         }
-                        placeholder="30 days"
+                        placeholder="Ex: 30 jours, 3 mois..."
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all"
                       />
                     </div>
 
                     <div className="space-y-1">
                       <label className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                        Refills
+                        Renouvelable
                       </label>
                       <input
                         type="text"
@@ -421,7 +358,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                         onChange={(e) =>
                           handleUpdateMedication(med.id, 'refills', e.target.value)
                         }
-                        placeholder="0"
+                        placeholder="Ex: Non renouvelable, 2 fois..."
                         className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all"
                       />
                     </div>
@@ -430,7 +367,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                   {/* Row 3: Instructions */}
                   <div className="space-y-1">
                     <label className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                      Instructions
+                      Consignes spécifiques & Précautions
                     </label>
                     <textarea
                       rows={2}
@@ -442,7 +379,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
                           e.target.value
                         )
                       }
-                      placeholder="Special instructions for this medication"
+                      placeholder="Précautions d'emploi, surveillance des effets secondaires..."
                       className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-cyan-500 transition-all resize-none leading-relaxed"
                     />
                   </div>
@@ -451,16 +388,16 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
             )}
           </div>
 
-          {/* 5. Notes / Conseils Hygiéno-Diététiques */}
+          {/* 4. Notes / Conseils Hygiéno-Diététiques */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Notes
+              Mesures Hygiéno-Diététiques & Plan de Suivi
             </label>
             <textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Clinical notes, lifestyle advice, follow-up recommendations..."
+              placeholder="Régime sans sel, carnet d'automesure, bilan biologique de contrôle..."
               className="w-full bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:border-cyan-500 dark:focus:border-cyan-400 focus:ring-1 focus:ring-cyan-500/20 transition-all shadow-xs leading-relaxed"
             />
           </div>
@@ -472,7 +409,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-colors"
             >
-              Cancel
+              Annuler
             </button>
 
             <button
@@ -481,7 +418,7 @@ export const OrdonnanceModal: React.FC<OrdonnanceModalProps> = ({
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white font-medium text-xs sm:text-sm shadow-md shadow-cyan-500/20 active:scale-[0.98] transition-all disabled:opacity-50 flex items-center gap-2"
             >
               <Send className="w-3.5 h-3.5 text-white" />
-              <span>{isSubmitted ? 'Submitting...' : 'Save & Submit Prescription'}</span>
+              <span>{isSubmitted ? 'Envoi en cours...' : 'Valider & Soumettre l\'Ordonnance'}</span>
             </button>
           </div>
 

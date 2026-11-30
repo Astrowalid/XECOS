@@ -16,7 +16,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Virtual ECOS — Simulation Clinique Multilingue",
+  title: "XECOS — Simulation Clinique Multilingue",
   description: "Plateforme distribuée de simulation clinique ECOS pour étudiants en médecine au Maroc (Darija, Tashlhit, Français)",
 };
 

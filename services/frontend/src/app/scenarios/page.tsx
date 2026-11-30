@@ -155,22 +155,24 @@ export default function ScenariosHubPage() {
       {/* Top Navbar */}
       <header className="h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-8 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center font-bold shadow-md shadow-cyan-600/20">
-            <Stethoscope className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-base text-slate-900 dark:text-white tracking-tight">
-                Virtual ECOS
-              </span>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300">
-                Hub Stations
-              </span>
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="w-9 h-9 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center font-bold shadow-md shadow-cyan-600/20 group-hover:scale-105 transition-transform">
+              <Stethoscope className="w-5 h-5" />
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Examens Cliniques Objectifs Structurés — Faculté de Médecine
-            </p>
-          </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-base text-slate-900 dark:text-white tracking-tight">
+                  XECOS
+                </span>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300">
+                  Hub Stations
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Examens Cliniques Objectifs Structurés — Faculté de Médecine
+              </p>
+            </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-3">
