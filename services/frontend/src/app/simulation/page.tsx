@@ -11,6 +11,7 @@ import { TimeUpModal } from '@/components/TimeUpModal';
 import { ScorecardModal } from '@/components/ScorecardModal';
 import { ConsultationSession, PatientProfile, Dialect, StationView, EcosScorecard } from '@/types/clinical';
 import { Scenario } from '@/types/auth';
+import { useAuth } from '@/context/AuthContext';
 
 const defaultHajjaFatima: PatientProfile = {
   sessionId: 'test-session-123',
@@ -31,9 +32,17 @@ const defaultHajjaFatima: PatientProfile = {
 
 export default function ClinicalStationPage() {
   const router = useRouter();
+  const { user, token, isLoading: authLoading } = useAuth();
   const [stationView, setStationView] = useState<StationView>('door');
   const [scenarioTitle, setScenarioTitle] = useState('Station 01 — Céphalées et vertiges');
   const [patient, setPatient] = useState<PatientProfile>(defaultHajjaFatima);
+
+  // Authentication check: redirect to /login if user is not authenticated
+  useEffect(() => {
+    if (!authLoading && !token && !user) {
+      router.push('/login?redirect=/simulation');
+    }
+  }, [authLoading, token, user, router]);
 
   // Modals
   const [isOrdonnanceOpen, setIsOrdonnanceOpen] = useState(false);

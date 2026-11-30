@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
 import { 
   Stethoscope, 
   ArrowRight, 
@@ -18,10 +19,14 @@ import {
   Clock,
   Layers,
   ChevronRight,
-  Play
+  Play,
+  LogIn,
+  UserPlus
 } from 'lucide-react';
 
 export default function LandingPage() {
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col transition-colors selection:bg-cyan-500 selection:text-white">
       
@@ -43,31 +48,48 @@ export default function LandingPage() {
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            <Link
-              href="/scenarios"
-              className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors"
-            >
-              Stations ECOS
-            </Link>
-            <Link
-              href="/admin"
-              className="hidden md:inline-flex text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors"
-            >
-              Faculté / Admin
-            </Link>
-            <Link
-              href="/login"
-              className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors"
-            >
-              Connexion
-            </Link>
-            <Link
-              href="/scenarios"
-              className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
-            >
-              <span>Démarrer</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  href="/scenarios"
+                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors"
+                >
+                  Stations ECOS
+                </Link>
+                {user.role === 'admin' && (
+                  <Link
+                    href="/admin"
+                    className="text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 px-3 py-2 rounded-lg transition-colors"
+                  >
+                    Faculté / Admin
+                  </Link>
+                )}
+                <Link
+                  href="/scenarios"
+                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
+                >
+                  <span>Mon Espace ({user.full_name?.split(' ')[0]})</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Connexion</span>
+                </Link>
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Inscription Candidat</span>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -99,36 +121,73 @@ export default function LandingPage() {
             rédigez vos ordonnances médicales validées par la <strong>DMP marocaine</strong>, et obtenez instantanément votre note facultaire ECOS sur 20.
           </p>
 
+          {/* User Pathway Steps Card */}
+          <div className="max-w-3xl mx-auto bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-6 shadow-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+              
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/60 flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-cyan-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  1
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">1. Connexion / Inscription</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Créez votre profil étudiant ou connectez-vous</p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/60 flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-cyan-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  2
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">2. Choix de la Station</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Explorez le hub de cas cliniques marocains</p>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/60 flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-cyan-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  3
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">3. Consultation & Note ECOS</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">8 min d&apos;épreuve, ordonnance et note sur 20</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
           {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2">
             <Link
-              href="/scenarios"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 shadow-lg shadow-cyan-600/25 active:scale-98 transition-all"
+              href="/login"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 shadow-lg shadow-cyan-600/25 active:scale-98 transition-all"
             >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Accéder aux Stations ECOS</span>
+              <LogIn className="w-4 h-4 text-white" />
+              <span>Se Connecter / Démo Rapide</span>
             </Link>
 
             <Link
-              href="/simulation"
+              href="/signup"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800 hover:bg-cyan-100 transition-all"
             >
-              <Activity className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Simulation Rapide (Station 01)</span>
+              <UserPlus className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+              <span>Créer un Compte Candidat</span>
             </Link>
 
             <Link
               href="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 shadow-xs transition-all"
             >
-              <span>Espace Enseignant & Admin</span>
+              <span>Accès Enseignant & Admin</span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </Link>
           </div>
 
           {/* Key Metrics / Highlights */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto pt-10 text-left">
-            <Link href="/scenarios" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto pt-8 text-left">
+            <Link href="/login" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
               <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 mb-1">
                 <Clock className="w-4 h-4" />
                 <span className="font-bold text-lg sm:text-xl text-slate-900 dark:text-white">8 min</span>
@@ -136,7 +195,7 @@ export default function LandingPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Chronomètre ECOS standardisé</p>
             </Link>
 
-            <Link href="/scenarios" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
+            <Link href="/login" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
               <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 mb-1">
                 <Languages className="w-4 h-4" />
                 <span className="font-bold text-lg sm:text-xl text-slate-900 dark:text-white">Darija & FR</span>
@@ -144,7 +203,7 @@ export default function LandingPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Bilinguisme médical réel</p>
             </Link>
 
-            <Link href="/simulation" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
+            <Link href="/login" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
               <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 mb-1">
                 <FileText className="w-4 h-4" />
                 <span className="font-bold text-lg sm:text-xl text-slate-900 dark:text-white">DMP Maroc</span>
@@ -152,7 +211,7 @@ export default function LandingPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Validation pharmacologique</p>
             </Link>
 
-            <Link href="/admin" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
+            <Link href="/login" className="group bg-white/70 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs hover:border-cyan-400 transition-all">
               <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 mb-1">
                 <GraduationCap className="w-4 h-4" />
                 <span className="font-bold text-lg sm:text-xl text-slate-900 dark:text-white">Radar /20</span>
@@ -233,9 +292,8 @@ export default function LandingPage() {
           </Link>
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-cyan-600 dark:hover:text-cyan-400">Accueil</Link>
-            <Link href="/scenarios" className="hover:text-cyan-600 dark:hover:text-cyan-400">Stations</Link>
-            <Link href="/simulation" className="hover:text-cyan-600 dark:hover:text-cyan-400">Simulation</Link>
             <Link href="/login" className="hover:text-cyan-600 dark:hover:text-cyan-400">Connexion</Link>
+            <Link href="/signup" className="hover:text-cyan-600 dark:hover:text-cyan-400">Inscription</Link>
             <Link href="/admin" className="hover:text-cyan-600 dark:hover:text-cyan-400">Administration</Link>
           </div>
         </div>

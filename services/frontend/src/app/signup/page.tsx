@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { Stethoscope, Lock, Mail, User, Hash, ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function SignupPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect') || '/scenarios';
   const { signup } = useAuth();
 
   const [fullName, setFullName] = useState('');
@@ -41,7 +43,7 @@ export default function SignupPage() {
     setIsSubmitting(false);
 
     if (result.success) {
-      router.push('/scenarios');
+      router.push(redirectUrl);
     } else {
       setErrorMessage(result.error || "Impossible de compléter l'inscription.");
     }

@@ -103,11 +103,18 @@ const PRESET_SCENARIOS: Scenario[] = [
 
 export default function ScenariosHubPage() {
   const router = useRouter();
-  const { user, logout, isAdmin } = useAuth();
+  const { user, token, isLoading: authLoading, logout, isAdmin } = useAuth();
   const [scenarios, setScenarios] = useState<Scenario[]>(PRESET_SCENARIOS);
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('all');
   const [selectedDialect, setSelectedDialect] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Authentication check: redirect to /login if user is not authenticated
+  useEffect(() => {
+    if (!authLoading && !token && !user) {
+      router.push('/login?redirect=/scenarios');
+    }
+  }, [authLoading, token, user, router]);
 
   // Attempt to fetch fresh scenarios from Dev 2 API if available
   useEffect(() => {
