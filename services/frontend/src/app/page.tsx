@@ -2,7 +2,6 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
 import { 
   Stethoscope, 
   ArrowRight, 
@@ -25,8 +24,6 @@ import {
 } from 'lucide-react';
 
 export default function LandingPage() {
-  const { user } = useAuth();
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col transition-colors selection:bg-cyan-500 selection:text-white">
       
@@ -48,48 +45,20 @@ export default function LandingPage() {
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            {user ? (
-              <>
-                <Link
-                  href="/scenarios"
-                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors"
-                >
-                  Stations ECOS
-                </Link>
-                {user.role === 'admin' && (
-                  <Link
-                    href="/admin"
-                    className="text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 px-3 py-2 rounded-lg transition-colors"
-                  >
-                    Faculté / Admin
-                  </Link>
-                )}
-                <Link
-                  href="/scenarios"
-                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
-                >
-                  <span>Mon Espace ({user.full_name?.split(' ')[0]})</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>Connexion</span>
-                </Link>
-                <Link
-                  href="/signup"
-                  className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Inscription Candidat</span>
-                </Link>
-              </>
-            )}
+            <Link
+              href="/login"
+              className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Connexion</span>
+            </Link>
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-600 shadow-md shadow-cyan-600/20 active:scale-95 transition-all"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Inscription Candidat</span>
+            </Link>
           </div>
         </div>
       </header>
