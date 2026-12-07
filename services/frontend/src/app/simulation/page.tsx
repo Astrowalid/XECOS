@@ -56,29 +56,60 @@ export default function ClinicalStationPage() {
 
   // Restore scenario from sessionStorage if student navigated from /scenarios
   useEffect(() => {
-    try {
-      const storedScen = sessionStorage.getItem('current_scenario');
-      if (storedScen) {
-        const scen: Scenario = JSON.parse(storedScen);
-        setScenarioTitle(scen.title);
-        setPatient({
-          sessionId: `sess_${scen.id}_${Date.now().toString(36)}`,
-          patientName: scen.patient_name,
-          patientAge: scen.patient_age,
-          chiefComplaint: scen.chief_complaint,
-          dialect: scen.target_dialect,
-          vitals: scen.vitals || {
-            bloodPressure: '130/80 mmHg',
-            heartRate: 80,
-            temperature: 37.0,
-            oxygenSaturation: 98,
-          },
-        });
+    async function initSessionFromScenario() {
+      try {
+        const storedScen = sessionStorage.getItem('current_scenario');
+        if (storedScen) {
+          const scen: Scenario = JSON.parse(storedScen);
+          setScenarioTitle(scen.title);
+
+          let activeSessionId = `sess_${scen.id}_${Date.now().toString(36)}`;
+
+          // Initialize official session in Redis/Backend so chat route loads the right scenario prompt
+          try {
+            const tokenHeader: Record<string, string> = { 'Content-Type': 'application/json' };
+            if (token) {
+              tokenHeader['Authorization'] = `Bearer ${token}`;
+            }
+            const res = await fetch('/api/v1/cases/init', {
+              method: 'POST',
+              headers: tokenHeader,
+              body: JSON.stringify({
+                scenario_id: scen.id,
+                dialect: scen.target_dialect,
+              }),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.session_id) {
+                activeSessionId = data.session_id;
+              }
+            }
+          } catch (initErr) {
+            console.warn('Backend session init warning (using client session ID):', initErr);
+          }
+
+          setPatient({
+            sessionId: activeSessionId,
+            patientName: scen.patient_name,
+            patientAge: scen.patient_age,
+            chiefComplaint: scen.chief_complaint,
+            dialect: scen.target_dialect,
+            vitals: scen.vitals || {
+              bloodPressure: '130/80 mmHg',
+              heartRate: 80,
+              temperature: 37.0,
+              oxygenSaturation: 98,
+            },
+          });
+        }
+      } catch (e) {
+        console.error('Failed to parse scenario from storage', e);
       }
-    } catch (e) {
-      console.error('Failed to parse scenario from storage', e);
     }
-  }, []);
+
+    initSessionFromScenario();
+  }, [token]);
 
   // Timer countdown hook
   useEffect(() => {

@@ -28,11 +28,21 @@ export const ScorecardModal: React.FC<ScorecardModalProps> = ({
 }) => {
   if (!isOpen || !scorecard) return null;
 
-  const isSuccess = scorecard.percentage >= 60;
+  const isSuccess = scorecard.percentage >= 50;
 
-  // Split rubrics into the two core M2 domains: History-Taking (/20) & Pharmacological (/20)
-  const historyRubrics = scorecard.rubrics.filter((r) => r.category.includes('Anamnèse'));
-  const pharmaRubrics = scorecard.rubrics.filter((r) => r.category.includes('Pharmaco'));
+  // Split rubrics into the two core domains: History-Taking (/20) & Pharmacological (/20)
+  // Handles both legacy labels ("Anamnèse", "Pharmaco") and Dev 3 ECOS evaluator labels ("Enquête Clinique", "Communication", "Pharmacologie", "Sécurité")
+  const historyRubrics = scorecard.rubrics.filter((r) => 
+    r.category.includes('Anamnèse') || 
+    r.category.includes('Enquête') || 
+    r.category.includes('Communication') ||
+    r.category.includes('Histoire')
+  );
+  const pharmaRubrics = scorecard.rubrics.filter((r) => 
+    r.category.includes('Pharmaco') || 
+    r.category.includes('Sécurité') ||
+    r.category.includes('Ordonnance')
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-md animate-in fade-in duration-200">

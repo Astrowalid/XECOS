@@ -36,15 +36,23 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
   useLiveBackend = true,
   backendUrl = '/api/v1/chat/message',
 }) => {
+  const getInitialGreeting = () => {
+    if (patient.chiefComplaint) {
+      if (patient.dialect === 'french') {
+        return `Bonjour Docteur. ${patient.chiefComplaint}.`;
+      }
+      return `Salam a si l'tbib. ${patient.chiefComplaint}.`;
+    }
+    return patient.dialect === 'french'
+      ? "Bonjour Docteur. J'ai très mal à la tête depuis deux jours et dès que je me lève j'ai des vertiges..."
+      : "Salam a si l'tbib. Rasi kayderni men lor bzaf w melli kanoud kan7ess b dwekh kbira...";
+  };
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'init-1',
       role: 'patient',
-      content: patient.dialect === 'french'
-        ? "Bonjour Docteur. J'ai très mal à la tête depuis deux jours et dès que je me lève j'ai des vertiges..."
-        : patient.dialect === 'tashlhit'
-        ? "Azul a d-tbib. Iqqn-iyi ixf inu labas ur illi, ar ssntireɣ..."
-        : "Salam a si l'tbib. Rasi kayderni men lor bzaf w melli kanoud kan7ess b dwekh kbira...",
+      content: getInitialGreeting(),
       timestamp: '08:00',
     },
   ]);
@@ -88,8 +96,17 @@ export const ConsultationStream: React.FC<ConsultationStreamProps> = ({
         setIsListening(false);
       };
 
-      recognition.onerror = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      recognition.onerror = (event: any) => {
+        console.error("Speech recognition error:", event?.error, event);
         setIsListening(false);
+        if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') {
+          alert("Accès au microphone refusé ou service vocal bloqué par le navigateur. Vérifiez les permissions du micro (icône cadenas dans la barre d'adresse) ou utilisez Chrome/Edge.");
+        } else if (event?.error === 'audio-capture') {
+          alert("Aucun microphone détecté sur cet appareil.");
+        } else if (event?.error === 'network') {
+          alert("Erreur réseau du service de reconnaissance vocale du navigateur.");
+        }
       };
 
       recognition.onend = () => {

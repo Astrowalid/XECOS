@@ -69,7 +69,7 @@ services:
       - WORKER_ID=llm_worker_1
       - PORT=8001
       - PROVIDER=groq
-      - LLM_MODEL=llama-3.3-70b-versatile
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
     networks:
       - xecos_network
 
@@ -87,7 +87,7 @@ services:
       - WORKER_ID=llm_worker_2
       - PORT=8001
       - PROVIDER=groq
-      - LLM_MODEL=llama-3.3-70b-versatile
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
     networks:
       - xecos_network
 
@@ -105,7 +105,7 @@ services:
       - WORKER_ID=llm_worker_3
       - PORT=8001
       - PROVIDER=groq
-      - LLM_MODEL=llama-3.3-70b-versatile
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
     networks:
       - xecos_network
 
@@ -123,7 +123,7 @@ services:
       - WORKER_ID=llm_worker_backup
       - PORT=8001
       - PROVIDER=groq
-      - LLM_MODEL=llama-3.3-70b-versatile
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
     networks:
       - xecos_network
 
@@ -177,7 +177,7 @@ services:
       - RABBITMQ_PASSWORD=guest
       - RABBITMQ_QUEUE=ordonnance_jobs
       - AI_DISPATCHER_URL=http://ai_dispatcher:5000
-      - LLM_MODEL=${LLM_MODEL:-llama-3.3-70b-versatile}
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
       - OLLAMA_NODE_A_URL=http://llm_worker_1:11434
     volumes:
       - ./services:/app/services
@@ -224,7 +224,7 @@ services:
       - RABBITMQ_PASSWORD=guest
       - RABBITMQ_QUEUE=ordonnance_jobs
       - AI_DISPATCHER_URL=http://ai_dispatcher:5000
-      - LLM_MODEL=${LLM_MODEL:-llama-3.3-70b-versatile}
+      - LLM_MODEL=${LLM_MODEL:-qwen/qwen3.8-27b}
       - OLLAMA_NODE_A_URL=http://llm_worker_1:11434
     volumes:
       - ./services:/app/services
