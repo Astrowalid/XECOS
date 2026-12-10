@@ -222,7 +222,7 @@ export default function AdminTelemetryDashboard() {
   const pollData = async () => {
     // 1. Fetch Dispatcher Metrics
     try {
-      const res = await fetch('/api/dispatcher/metrics');
+      const res = await fetch('/api/dispatcher/metrics', { cache: 'no-store' });
       if (res.ok) {
         const data: DispatcherMetrics = await res.json();
         setMetrics(data);
@@ -230,9 +230,9 @@ export default function AdminTelemetryDashboard() {
           const mapApiWorker = (w: DispatcherMetrics['workers'][number]): WorkerNode => {
             const existing = INITIAL_WORKERS.find((iw) => iw.id === w.id);
             const mappedStatus: WorkerStatus =
-              w.status === 'down'
+              w.status === 'offline' || w.status === 'down' || w.status === 'degraded'
                 ? 'offline'
-                : w.status === 'standby' || w.status === 'degraded'
+                : w.status === 'standby'
                 ? 'not_promoted'
                 : 'healthy';
             return {
@@ -308,7 +308,10 @@ export default function AdminTelemetryDashboard() {
       });
 
       if (res.ok) {
-        setChaosMessage(`Chaos appliqué : ${id} est passé en état ${overrideStatus.toUpperCase()} (Trafic instantanément dérouté)`);
+        const data = await res.json();
+        const containerNote = data.docker_controlled ? 'Conteneur Docker mis à jour' : 'Routage mis à jour';
+        setChaosMessage(`Chaos appliqué : ${id} est passé en état ${overrideStatus.toUpperCase()} (${containerNote})`);
+        await pollData();
       } else {
         setChaosMessage(`Override simulé en local pour ${id} (${overrideStatus.toUpperCase()})`);
       }

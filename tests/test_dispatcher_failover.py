@@ -23,8 +23,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-# Disable background loop during unit tests
+# Disable background loop and real Docker control during unit tests
 os.environ["ENABLE_HEALTH_MONITOR"] = "false"
+os.environ["ENABLE_DOCKER_CONTROL"] = "false"
 
 from services.ai_dispatcher.dispatcher import (
     DispatcherRegistry,

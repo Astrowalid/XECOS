@@ -92,7 +92,7 @@ export interface WorkerNodeMetrics {
   url: string;
   provider: string;
   model: string;
-  status: 'healthy' | 'standby' | 'down' | 'degraded';
+  status: 'healthy' | 'standby' | 'offline' | 'down' | 'degraded';
   active_streams: number;
   total_requests_served: number;
   latency_ms: number;

@@ -21,6 +21,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 import httpx
 from pydantic import BaseModel, Field
 
+try:
+    import docker
+    from docker.errors import DockerException
+except ImportError:
+    docker = None  # type: ignore
+    DockerException = Exception  # type: ignore
+
 # ------------------------------------------------------------------------------
 # Configuration & Logging
 # ------------------------------------------------------------------------------
@@ -31,6 +38,7 @@ logger = logging.getLogger("xecos.ai_dispatcher")
 DISPATCHER_PORT = int(os.getenv("PORT", "5000"))
 HEALTH_CHECK_INTERVAL = float(os.getenv("HEALTH_CHECK_INTERVAL", "5.0"))
 ENABLE_HEALTH_MONITOR = os.getenv("ENABLE_HEALTH_MONITOR", "true").lower() in ("true", "1", "yes")
+ENABLE_DOCKER_CONTROL = os.getenv("ENABLE_DOCKER_CONTROL", "true").lower() in ("true", "1", "yes")
 
 # Default worker list for local Docker network or host testing
 DEFAULT_WORKERS_ENV = os.getenv(
@@ -151,10 +159,16 @@ class DispatcherRegistry:
             logger.debug("Worker %s probe failed (%s): %s", worker.id, worker.url, exc)
 
     async def run_health_checks(self):
-        """Probe all registered workers concurrently."""
+        """Probe all registered workers concurrently, then reconcile backup state."""
         async with httpx.AsyncClient() as client:
             tasks = [self.probe_worker(w, client) for w in self.workers.values()]
             await asyncio.gather(*tasks, return_exceptions=True)
+
+        primaries = [w for w in self.workers.values() if not w.is_backup]
+        primary_deficit = any(w.status != "healthy" for w in primaries)
+        for w in self.workers.values():
+            if w.is_backup and not w.manual_override and w.status in ("healthy", "standby"):
+                w.status = "healthy" if primary_deficit else "standby"
 
     def select_worker(self, excluded_ids: Optional[set] = None) -> Optional[WorkerNode]:
         """
@@ -297,11 +311,35 @@ class WorkerOverrideRequest(BaseModel):
     status: str = Field(..., description="Target status: 'offline' or 'healthy'")
 
 
+def _sync_control_docker_container(container_name: str, action: str) -> bool:
+    """Stop or start a worker Docker container by name. Returns True if Docker action succeeded."""
+    if not ENABLE_DOCKER_CONTROL:
+        return False
+    if docker is None:
+        logger.warning("Docker SDK not installed; skipping container %s for '%s'.", action, container_name)
+        return False
+    try:
+        client = docker.from_env(timeout=3)
+        container = client.containers.get(container_name)
+        if action == "stop":
+            if container.status == "running":
+                container.stop(timeout=5)
+            logger.info("Docker container '%s' stopped.", container_name)
+        elif action == "start":
+            if container.status != "running":
+                container.start()
+            logger.info("Docker container '%s' started.", container_name)
+        return True
+    except DockerException as exc:
+        logger.warning("Docker %s failed for '%s': %s", action, container_name, exc)
+        return False
+
+
 @app.post("/api/dispatcher/workers/{worker_id}/override")
 async def override_worker_status(worker_id: str, req: WorkerOverrideRequest):
     """
     Interactive chaos override API for Dev 1's /admin console.
-    Manually toggles worker between 'offline' and 'healthy' (Contract D).
+    Stops/starts the worker's Docker container and updates dispatcher routing state.
     """
     if worker_id not in registry.workers:
         raise HTTPException(
@@ -316,30 +354,44 @@ async def override_worker_status(worker_id: str, req: WorkerOverrideRequest):
             detail="Status must be 'offline' or 'healthy'.",
         )
 
+    docker_action = "stop" if target_status == "offline" else "start"
+    docker_controlled = (
+        await asyncio.to_thread(_sync_control_docker_container, worker_id, docker_action)
+        if ENABLE_DOCKER_CONTROL
+        else False
+    )
+
     worker = registry.workers[worker_id]
     worker.status = target_status
-    worker.manual_override = (target_status == "offline")
 
     if target_status == "offline":
+        worker.consecutive_failures = 2
+        # If Docker actually stopped the container, let health probes detect manual `docker start` later.
+        # If Docker is unavailable (e.g. unit tests), keep manual_override so probes don't flip it back.
+        worker.manual_override = not docker_controlled
         registry.failovers_triggered += 1
-        logger.warning("Manual chaos override: Worker '%s' marked OFFLINE.", worker_id)
+        logger.warning("Manual chaos override: Worker '%s' marked OFFLINE (docker_stopped=%s).", worker_id, docker_controlled)
         # Hot-promote backup if primary worker went offline
-        backup_node = next((w for w in registry.workers.values() if w.is_backup), None)
-        if backup_node and not backup_node.manual_override:
-            backup_node.status = "healthy"
+        if not worker.is_backup:
+            backup_node = next((w for w in registry.workers.values() if w.is_backup), None)
+            if backup_node and not backup_node.manual_override and backup_node.status == "standby":
+                backup_node.status = "healthy"
     else:
-        logger.info("Manual chaos override: Worker '%s' restored to HEALTHY.", worker_id)
+        worker.manual_override = False
+        worker.consecutive_failures = 0
+        logger.info("Manual chaos override: Worker '%s' restored to HEALTHY (docker_started=%s).", worker_id, docker_controlled)
         # Return backup to standby if all primaries are healthy
         primaries = [w for w in registry.workers.values() if not w.is_backup]
         if all(w.status == "healthy" for w in primaries):
             backup_node = next((w for w in registry.workers.values() if w.is_backup), None)
-            if backup_node and not backup_node.manual_override:
+            if backup_node and not backup_node.manual_override and backup_node.status == "healthy":
                 backup_node.status = "standby"
 
     active_workers = [w.id for w in registry.workers.values() if w.status == "healthy"]
     return {
         "worker_id": worker_id,
         "status": target_status,
+        "docker_controlled": docker_controlled,
         "failovers_triggered": registry.failovers_triggered,
         "active_workers": active_workers,
     }

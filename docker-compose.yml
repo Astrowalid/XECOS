@@ -141,6 +141,8 @@ services:
       - ENABLE_HEALTH_MONITOR=true
       - HEALTH_CHECK_INTERVAL=5.0
       - WORKER_URLS=http://llm_worker_1:8001,http://llm_worker_2:8001,http://llm_worker_3:8001,http://llm_worker_backup:8001
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       - llm_worker_1
       - llm_worker_2
