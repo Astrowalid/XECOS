@@ -51,38 +51,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login = async (credentials: LoginCredentials): Promise<{ success: boolean; error?: string }> => {
-    // 1. If running locally without Dev 2 backend running, use mock auth for demo
-    if (credentials.email.includes('admin') || credentials.email.includes('fmp.ma') || credentials.email.includes('demo') || !credentials.email.startsWith('http')) {
-      if (credentials.email.toLowerCase().includes('admin')) {
-        const mockAdmin: AuthResponse = {
-          access_token: 'mock_admin_token_' + Date.now(),
-          token_type: 'bearer',
-          user: {
-            id: 'admin_01',
-            email: credentials.email,
-            full_name: 'Dr. Administrateur',
-            role: 'admin',
-          },
-        };
-        saveAuthSession(mockAdmin);
-        return { success: true };
-      } else {
-        const mockStudent: AuthResponse = {
-          access_token: 'mock_student_token_' + Date.now(),
-          token_type: 'bearer',
-          user: {
-            id: 'usr_' + Date.now().toString(36),
-            email: credentials.email,
-            student_id: 'EXT-2026-MED',
-            full_name: 'Dr. Walid (Candidat ECOS)',
-            role: 'student',
-          },
-        };
-        saveAuthSession(mockStudent);
-        return { success: true };
-      }
-    }
-
     try {
       const response = await fetch('/api/v1/auth/login', {
         method: 'POST',

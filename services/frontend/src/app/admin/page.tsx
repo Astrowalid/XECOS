@@ -202,31 +202,10 @@ function LatencyBar({ ms }: { ms: number }) {
 
 export default function AdminTelemetryDashboard() {
   const router = useRouter();
-  const { user, isAdmin, isLoading: authLoading } = useAuth();
+  const { user, token, isAdmin, isLoading: authLoading } = useAuth();
   
   const [metrics, setMetrics] = useState<DispatcherMetrics | null>(null);
-  const [activeSessions, setActiveSessions] = useState<ActiveSessionItem[]>([
-    {
-      session_id: 'sess_usr12_fatima_a9f8',
-      student_name: 'Walid (EXT-2026-MED)',
-      scenario: 'Poussée hypertensive (Hajja Fatima)',
-      dialect: 'darija',
-      turns_count: 7,
-      status: 'INTERROGATION',
-      last_active: 'Il y a 12s',
-      handled_by: 'llm_worker_2',
-    },
-    {
-      session_id: 'sess_usr45_brahim_c2d1',
-      student_name: 'Amira (EXT-2026-RABAT)',
-      scenario: 'Décompensation acido-cétosique (Si Brahim)',
-      dialect: 'darija',
-      turns_count: 4,
-      status: 'INTERROGATION',
-      last_active: 'Il y a 34s',
-      handled_by: 'llm_worker_1',
-    },
-  ]);
+  const [activeSessions, setActiveSessions] = useState<ActiveSessionItem[]>([]);
 
   const [workers, setWorkers] = useState<WorkerNode[]>(INITIAL_WORKERS);
   const [lastRefreshed, setLastRefreshed] = useState<string>('');
@@ -247,6 +226,32 @@ export default function AdminTelemetryDashboard() {
       if (res.ok) {
         const data: DispatcherMetrics = await res.json();
         setMetrics(data);
+        if (Array.isArray(data.workers)) {
+          setWorkers(
+            data.workers.map((w) => {
+              const existing = INITIAL_WORKERS.find((iw) => iw.id === w.id);
+              const mappedStatus: WorkerStatus =
+                w.status === 'down'
+                  ? 'offline'
+                  : w.status === 'standby' || w.status === 'degraded'
+                  ? 'not_promoted'
+                  : 'healthy';
+              return {
+                id: w.id,
+                label: existing?.label ?? w.id,
+                url: w.url,
+                provider: w.provider,
+                model: w.model,
+                status: mappedStatus,
+                activeStreams: w.active_streams ?? 0,
+                deadStreams: 0,
+                totalRequests: w.total_requests_served ?? 0,
+                latencyMs: Math.round(w.latency_ms ?? 0),
+                isBackup: w.id.includes('backup') || w.status === 'standby',
+              };
+            })
+          );
+        }
       }
     } catch {
       // Keep local state
@@ -254,15 +259,19 @@ export default function AdminTelemetryDashboard() {
 
     // 2. Fetch Active Student Sessions
     try {
-      const resSessions = await fetch('/api/v1/cases/active-sessions');
+      const headers: HeadersInit = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const resSessions = await fetch('/api/v1/cases/active-sessions', { headers });
       if (resSessions.ok) {
         const dataSessions = await resSessions.json();
-        if (Array.isArray(dataSessions) && dataSessions.length > 0) {
+        if (Array.isArray(dataSessions)) {
           setActiveSessions(dataSessions);
         }
       }
     } catch {
-      // Keep local demo state
+      // Keep local state
     }
 
     setLastRefreshed(new Date().toLocaleTimeString());
@@ -272,7 +281,7 @@ export default function AdminTelemetryDashboard() {
     pollData();
     const interval = setInterval(pollData, 3000);
     return () => clearInterval(interval);
-  }, []);
+  }, [token]);
 
   // Wire Chaos Status Change to Dev 3's real override endpoint: POST /api/dispatcher/workers/{id}/override
   const handleStatusChange = async (id: string, next: WorkerStatus) => {
