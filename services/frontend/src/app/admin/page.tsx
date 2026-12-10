@@ -77,10 +77,10 @@ const INITIAL_WORKERS: WorkerNode[] = [
     provider: 'Groq Key Shard 01',
     model: 'llama-3.3-70b-versatile',
     status: 'healthy',
-    activeStreams: 2,
+    activeStreams: 0,
     deadStreams: 0,
-    totalRequests: 148,
-    latencyMs: 185,
+    totalRequests: 0,
+    latencyMs: 0,
     isBackup: false,
   },
   {
@@ -90,10 +90,10 @@ const INITIAL_WORKERS: WorkerNode[] = [
     provider: 'Groq Key Shard 02',
     model: 'llama-3.3-70b-versatile',
     status: 'healthy',
-    activeStreams: 1,
+    activeStreams: 0,
     deadStreams: 0,
-    totalRequests: 132,
-    latencyMs: 210,
+    totalRequests: 0,
+    latencyMs: 0,
     isBackup: false,
   },
   {
@@ -103,10 +103,10 @@ const INITIAL_WORKERS: WorkerNode[] = [
     provider: 'Groq Key Shard 03',
     model: 'llama-3.3-70b-versatile',
     status: 'healthy',
-    activeStreams: 1,
+    activeStreams: 0,
     deadStreams: 0,
-    totalRequests: 95,
-    latencyMs: 195,
+    totalRequests: 0,
+    latencyMs: 0,
     isBackup: false,
   },
   {
@@ -118,7 +118,7 @@ const INITIAL_WORKERS: WorkerNode[] = [
     status: 'not_promoted',
     activeStreams: 0,
     deadStreams: 0,
-    totalRequests: 12,
+    totalRequests: 0,
     latencyMs: 0,
     isBackup: true,
   },
@@ -207,7 +207,7 @@ export default function AdminTelemetryDashboard() {
   const [metrics, setMetrics] = useState<DispatcherMetrics | null>(null);
   const [activeSessions, setActiveSessions] = useState<ActiveSessionItem[]>([]);
 
-  const [workers, setWorkers] = useState<WorkerNode[]>([]);
+  const [workers, setWorkers] = useState<WorkerNode[]>(INITIAL_WORKERS);
   const [lastRefreshed, setLastRefreshed] = useState<string>('');
   const [chaosMessage, setChaosMessage] = useState<string | null>(null);
 
@@ -226,31 +226,39 @@ export default function AdminTelemetryDashboard() {
       if (res.ok) {
         const data: DispatcherMetrics = await res.json();
         setMetrics(data);
-        if (Array.isArray(data.workers)) {
-          setWorkers(
-            data.workers.map((w) => {
-              const existing = INITIAL_WORKERS.find((iw) => iw.id === w.id);
-              const mappedStatus: WorkerStatus =
-                w.status === 'down'
-                  ? 'offline'
-                  : w.status === 'standby' || w.status === 'degraded'
-                  ? 'not_promoted'
-                  : 'healthy';
-              return {
-                id: w.id,
-                label: existing?.label ?? w.id,
-                url: w.url,
-                provider: w.provider,
-                model: w.model,
-                status: mappedStatus,
-                activeStreams: w.active_streams ?? 0,
-                deadStreams: 0,
-                totalRequests: w.total_requests_served ?? 0,
-                latencyMs: Math.round(w.latency_ms ?? 0),
-                isBackup: w.id.includes('backup') || w.status === 'standby',
-              };
-            })
-          );
+        if (Array.isArray(data.workers) && data.workers.length > 0) {
+          const mapApiWorker = (w: DispatcherMetrics['workers'][number]): WorkerNode => {
+            const existing = INITIAL_WORKERS.find((iw) => iw.id === w.id);
+            const mappedStatus: WorkerStatus =
+              w.status === 'down'
+                ? 'offline'
+                : w.status === 'standby' || w.status === 'degraded'
+                ? 'not_promoted'
+                : 'healthy';
+            return {
+              id: w.id,
+              label: existing?.label ?? w.id,
+              url: w.url,
+              provider: w.provider,
+              model: w.model,
+              status: mappedStatus,
+              activeStreams: w.active_streams ?? 0,
+              deadStreams: 0,
+              totalRequests: w.total_requests_served ?? 0,
+              latencyMs: Math.round(w.latency_ms ?? 0),
+              isBackup: w.id.includes('backup') || w.status === 'standby',
+            };
+          };
+
+          const mappedApiWorkers = data.workers.map(mapApiWorker);
+          const apiById = new Map(mappedApiWorkers.map((w) => [w.id, w]));
+          const merged = INITIAL_WORKERS.map((iw) => apiById.get(iw.id) ?? iw);
+          for (const w of mappedApiWorkers) {
+            if (!INITIAL_WORKERS.some((iw) => iw.id === w.id)) {
+              merged.push(w);
+            }
+          }
+          setWorkers(merged);
         }
       }
     } catch {
