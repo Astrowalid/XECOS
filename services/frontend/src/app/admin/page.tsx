@@ -207,7 +207,7 @@ export default function AdminTelemetryDashboard() {
   const [metrics, setMetrics] = useState<DispatcherMetrics | null>(null);
   const [activeSessions, setActiveSessions] = useState<ActiveSessionItem[]>([]);
 
-  const [workers, setWorkers] = useState<WorkerNode[]>(INITIAL_WORKERS);
+  const [workers, setWorkers] = useState<WorkerNode[]>([]);
   const [lastRefreshed, setLastRefreshed] = useState<string>('');
   const [chaosMessage, setChaosMessage] = useState<string | null>(null);
 
