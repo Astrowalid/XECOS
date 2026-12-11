@@ -176,7 +176,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleQuickLogin('admin@xecos.ma', 'admin123')}
+                onClick={() => handleQuickLogin('admin1@xecos.ma', 'AdminXecos2026!')}
                 disabled={isSubmitting}
                 className="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-left transition-colors flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
               >

@@ -56,6 +56,7 @@ export default function ClinicalStationPage() {
 
   // Restore scenario from sessionStorage if student navigated from /scenarios
   useEffect(() => {
+    if (authLoading) return;
     async function initSessionFromScenario() {
       try {
         const storedScen = sessionStorage.getItem('current_scenario');
@@ -77,6 +78,8 @@ export default function ClinicalStationPage() {
               body: JSON.stringify({
                 scenario_id: scen.id,
                 dialect: scen.target_dialect,
+                student_id: user?.student_id,
+                student_name: user?.full_name,
               }),
             });
             if (res.ok) {
@@ -109,7 +112,35 @@ export default function ClinicalStationPage() {
     }
 
     initSessionFromScenario();
-  }, [token]);
+  }, [authLoading, token, user]);
+
+  // Keep live session active on /admin and mark ENDED when student leaves simulation
+  useEffect(() => {
+    const sid = patient.sessionId;
+    if (!sid || sid === 'hajja-fatima') return;
+
+    const sendHeartbeat = () => {
+      fetch(`/api/v1/cases/${encodeURIComponent(sid)}/heartbeat`, { method: 'POST' }).catch(() => {});
+    };
+
+    const endSession = () => {
+      const endUrl = `/api/v1/cases/${encodeURIComponent(sid)}/end`;
+      if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+        navigator.sendBeacon(endUrl);
+      } else {
+        fetch(endUrl, { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    };
+
+    const hbInterval = setInterval(sendHeartbeat, 30000);
+    window.addEventListener('pagehide', endSession);
+
+    return () => {
+      clearInterval(hbInterval);
+      window.removeEventListener('pagehide', endSession);
+      endSession();
+    };
+  }, [patient.sessionId]);
 
   // Timer countdown hook
   useEffect(() => {

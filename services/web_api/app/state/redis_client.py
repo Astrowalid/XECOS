@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Any
 import redis.asyncio as aioredis
 from app.core.config import settings
@@ -175,11 +176,13 @@ class RedisSessionManager:
             return None
         return json.loads(raw)
 
-    async def list_active_sessions(self) -> list[dict[str, Any]]:
-        """Scan Redis session:*:profile keys to list active student consultations."""
+    async def list_active_sessions(self, max_age_seconds: int = 120) -> list[dict[str, Any]]:
+        """Scan Redis session:*:profile keys and return only currently live consultations."""
         if not self.redis:
             raise RuntimeError("Redis client not initialized")
 
+        now = datetime.now(timezone.utc)
+        inactive_statuses = {"ENDED", "COMPLETED", "ORDONNANCE_SUBMISSION", "EVALUATED"}
         sessions: list[dict[str, Any]] = []
         async for key in self.redis.scan_iter(match="session:*:profile"):
             # Key format: session:{session_id}:profile
@@ -189,6 +192,25 @@ class RedisSessionManager:
             session_id = parts[1]
             profile = await self.get_patient_profile(session_id)
             if not profile:
+                continue
+
+            session_status = str(profile.get("status", "INTERROGATION")).upper()
+            if session_status in inactive_statuses:
+                continue
+
+            if await self.redis.exists(self._scorecard_key(session_id)):
+                continue
+
+            last_active_raw = profile.get("last_active")
+            if not last_active_raw:
+                continue
+            try:
+                last_active_dt = datetime.fromisoformat(str(last_active_raw).replace("Z", "+00:00"))
+                if last_active_dt.tzinfo is None:
+                    last_active_dt = last_active_dt.replace(tzinfo=timezone.utc)
+                if (now - last_active_dt).total_seconds() > max_age_seconds:
+                    continue
+            except ValueError:
                 continue
 
             turns_count = await self.redis.llen(self._history_key(session_id))

@@ -111,6 +111,31 @@ async def get_active_sessions(_admin: User = Depends(require_admin_role)):
         )
 
 
+@router.post("/{session_id}/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+async def heartbeat_session(session_id: str):
+    """Refresh last_active timestamp so a live consultation stays visible on /admin."""
+    profile = await redis_manager.get_patient_profile(session_id)
+    if profile is not None:
+        await redis_manager.update_patient_profile(
+            session_id,
+            {"last_active": datetime.now(timezone.utc).isoformat()},
+        )
+
+
+@router.post("/{session_id}/end", status_code=status.HTTP_204_NO_CONTENT)
+async def end_session(session_id: str):
+    """Mark a consultation as ENDED when the student leaves the simulation."""
+    profile = await redis_manager.get_patient_profile(session_id)
+    if profile is not None:
+        await redis_manager.update_patient_profile(
+            session_id,
+            {
+                "status": "ENDED",
+                "last_active": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+
+
 @router.get("/{session_id}/profile")
 async def get_patient_case(session_id: str):
     """Retrieve active patient profile from Redis state."""

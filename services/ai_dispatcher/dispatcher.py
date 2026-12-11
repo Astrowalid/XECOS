@@ -120,12 +120,20 @@ class DispatcherRegistry:
     def get_active_connections_total(self) -> int:
         return sum(w.active_streams for w in self.workers.values())
 
-    async def probe_worker(self, worker: WorkerNode, client: httpx.AsyncClient):
+    async def probe_worker(self, worker: WorkerNode, client: httpx.AsyncClient, docker_running: Optional[bool] = None):
         """Active health check: queries worker /health endpoint and measures latency."""
+        if docker_running is False:
+            worker.consecutive_failures = 2
+            worker.last_checked = time.time()
+            worker.latency_ms = 999.9
+            if not worker.manual_override:
+                worker.status = "offline"
+            return
+
         start = time.perf_counter()
         health_url = f"{worker.url}/health"
         try:
-            resp = await client.get(health_url, timeout=2.5)
+            resp = await asyncio.wait_for(client.get(health_url, timeout=2.5), timeout=3.0)
             elapsed_ms = (time.perf_counter() - start) * 1000.0
             worker.latency_ms = elapsed_ms
             worker.last_checked = time.time()
@@ -160,8 +168,17 @@ class DispatcherRegistry:
 
     async def run_health_checks(self):
         """Probe all registered workers concurrently, then reconcile backup state."""
+        docker_states: Dict[str, Optional[bool]] = {}
+        if ENABLE_DOCKER_CONTROL and docker is not None:
+            docker_states = await asyncio.to_thread(
+                _sync_get_docker_running_states, list(self.workers.keys())
+            )
+
         async with httpx.AsyncClient() as client:
-            tasks = [self.probe_worker(w, client) for w in self.workers.values()]
+            tasks = [
+                self.probe_worker(w, client, docker_states.get(w.id))
+                for w in self.workers.values()
+            ]
             await asyncio.gather(*tasks, return_exceptions=True)
 
         primaries = [w for w in self.workers.values() if not w.is_backup]
@@ -234,7 +251,7 @@ async def health_monitor_task():
     logger.info("Starting active 5s health monitor loop for LLM worker fleet...")
     while True:
         try:
-            await registry.run_health_checks()
+            await asyncio.wait_for(registry.run_health_checks(), timeout=8.0)
         except asyncio.CancelledError:
             break
         except Exception as exc:
@@ -309,6 +326,24 @@ async def cluster_telemetry():
 
 class WorkerOverrideRequest(BaseModel):
     status: str = Field(..., description="Target status: 'offline' or 'healthy'")
+
+
+def _sync_get_docker_running_states(container_names: List[str]) -> Dict[str, Optional[bool]]:
+    """Return {container_name: is_running} using Docker socket, or {} on error."""
+    if not ENABLE_DOCKER_CONTROL or docker is None:
+        return {}
+    states: Dict[str, Optional[bool]] = {}
+    try:
+        client = docker.from_env(timeout=2)
+        for name in container_names:
+            try:
+                container = client.containers.get(name)
+                states[name] = (container.status == "running")
+            except DockerException:
+                states[name] = None
+    except DockerException as exc:
+        logger.debug("Docker state check skipped: %s", exc)
+    return states
 
 
 def _sync_control_docker_container(container_name: str, action: str) -> bool:

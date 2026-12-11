@@ -271,12 +271,14 @@ export default function AdminTelemetryDashboard() {
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      const resSessions = await fetch('/api/v1/cases/active-sessions', { headers });
+      const resSessions = await fetch('/api/v1/cases/active-sessions', { headers, cache: 'no-store' });
       if (resSessions.ok) {
         const dataSessions = await resSessions.json();
         if (Array.isArray(dataSessions)) {
           setActiveSessions(dataSessions);
         }
+      } else if (resSessions.status === 401 || resSessions.status === 403) {
+        setChaosMessage('Session admin non authentifiée par le backend — veuillez vous reconnecter.');
       }
     } catch {
       // Keep local state
