@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Stethoscope, User, ArrowRight, Activity, UserPlus, Languages } from 'lucide-react';
+import { User, ArrowRight, Activity, UserPlus, Languages } from 'lucide-react';
+import { XecosLogo } from '@/components/XecosLogo';
 import { Dialect } from '@/types/clinical';
 
 export interface PresetPatient {
@@ -82,9 +83,7 @@ export const NewConsultationView: React.FC<NewConsultationViewProps> = ({
       <div className="max-w-2xl w-full space-y-6 text-center">
         {/* Welcome Logo */}
         <div className="flex flex-col items-center gap-2.5">
-          <div className="w-12 h-12 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center border border-slate-700/60 shadow-xs">
-            <Stethoscope className="w-6 h-6 text-cyan-400 stroke-[2.2]" />
-          </div>
+          <XecosLogo variant="icon" className="w-12 h-12" />
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Nouvelle Consultation ECOS
           </h2>

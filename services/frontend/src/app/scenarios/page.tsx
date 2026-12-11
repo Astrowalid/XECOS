@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { 
-  Stethoscope, 
   Clock, 
   Languages, 
   ShieldCheck, 
@@ -18,6 +17,7 @@ import {
   ChevronRight,
   BookOpen
 } from 'lucide-react';
+import { XecosLogo } from '@/components/XecosLogo';
 import { Scenario } from '@/types/auth';
 
 const PRESET_SCENARIOS: Scenario[] = [
@@ -163,9 +163,11 @@ export default function ScenariosHubPage() {
       <header className="h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-8 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white flex items-center justify-center font-bold shadow-md shadow-cyan-600/20 group-hover:scale-105 transition-transform">
-              <Stethoscope className="w-5 h-5" />
-            </div>
+            <XecosLogo
+              variant="icon"
+              priority
+              className="w-9 h-9 group-hover:scale-105 transition-transform"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-base text-slate-900 dark:text-white tracking-tight">

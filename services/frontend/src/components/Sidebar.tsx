@@ -4,7 +4,6 @@ import React from 'react';
 import { 
   Plus, 
   User, 
-  Stethoscope, 
   X, 
   ChevronRight,
   UserPlus,
@@ -12,6 +11,7 @@ import {
   MessageSquare,
   Languages
 } from 'lucide-react';
+import { XecosLogo } from '@/components/XecosLogo';
 import { Dialect } from '@/types/clinical';
 
 export interface SidebarSessionItem {
@@ -68,9 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             {/* Swiss Clean Logo Badge */}
-            <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center font-bold text-xs border border-slate-700/60 shadow-xs">
-              <Stethoscope className="w-3.5 h-3.5 text-emerald-400" />
-            </div>
+            <XecosLogo variant="icon" className="w-7 h-7" />
             <div>
               <h2 className="text-xs font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5">
                 Virtual ECOS

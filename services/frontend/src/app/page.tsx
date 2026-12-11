@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { 
-  Stethoscope, 
   ArrowRight, 
   ShieldCheck, 
   Sparkles, 
@@ -22,6 +21,7 @@ import {
   LogIn,
   UserPlus
 } from 'lucide-react';
+import { XecosLogo } from '@/components/XecosLogo';
 
 export default function LandingPage() {
   return (
@@ -31,17 +31,14 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-cyan-500 text-white flex items-center justify-center shadow-md shadow-cyan-600/25 group-hover:scale-105 transition-transform">
-              <Stethoscope className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-                X<span className="text-cyan-600 dark:text-cyan-400">ECOS</span>
-              </span>
-              <span className="hidden sm:inline-block ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
-                Morocco Clinical Edition
-              </span>
-            </div>
+            <XecosLogo
+              variant="full"
+              priority
+              className="h-10 sm:h-11 w-auto group-hover:scale-[1.02] transition-transform"
+            />
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
+              Morocco Clinical Edition
+            </span>
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-4">
@@ -253,9 +250,7 @@ export default function LandingPage() {
       <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 py-8 bg-slate-100/50 dark:bg-slate-950 text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-cyan-600 text-white flex items-center justify-center text-xs font-bold">
-              +
-            </div>
+            <XecosLogo variant="icon" className="w-6 h-6" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">XECOS Platform</span>
             <span>© 2026 — Distributed Clinical Simulation System</span>
           </Link>
