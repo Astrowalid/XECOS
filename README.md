@@ -34,7 +34,7 @@ Virtual patients in Moroccan Darija, Tashlhit, French and English, with RAG-base
 - [Known Limitations](#known-limitations)
 - [Roadmap](#roadmap)
 - [Team](#team)
-- [Resources](#resources)
+- [Sources](#Sources)
 
 ---
 
@@ -305,10 +305,10 @@ Each milestone ended with a global gate test on `main` and a release tag. Develo
 | **Ourchane Zaynab** (Dev 2) | [@zaynab397](https://github.com/zaynab397) | Backend, relational DB and messaging: Docker Compose, Redis sessions, FastAPI streaming, Nginx, RabbitMQ, PostgreSQL, JWT auth, grader consumer |
 | **Idbennacer Walid** (Dev 3) | [@Astrowalid](https://github.com/Astrowalid) | Distributed AI serving, DMP RAG and evaluator: key-sharded workers, AI dispatcher, ChromaDB DMP store, grading engine |
 
-## Resources
+## Sources
 
-1. [Project Report](/resources/XECOS_Report_Final.pdf)
-2. [Presentation](/resouces/XECOS-presentation.pdf)
+1. [Project Report](sources/XECOS_Report_Final.pdf)
+2. [Presentation](sources/XECOS-presentation.pdf)
 
 ---
 
