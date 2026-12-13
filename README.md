@@ -34,7 +34,7 @@ Virtual patients in Moroccan Darija, Tashlhit, French and English, with RAG-base
 - [Known Limitations](#known-limitations)
 - [Roadmap](#roadmap)
 - [Team](#team)
-- [References](#references)
+- [Resources](#resources)
 
 ---
 
@@ -305,13 +305,10 @@ Each milestone ended with a global gate test on `main` and a release tag. Develo
 | **Ourchane Zaynab** (Dev 2) | [@zaynab397](https://github.com/zaynab397) | Backend, relational DB and messaging: Docker Compose, Redis sessions, FastAPI streaming, Nginx, RabbitMQ, PostgreSQL, JWT auth, grader consumer |
 | **Idbennacer Walid** (Dev 3) | [@Astrowalid](https://github.com/Astrowalid) | Distributed AI serving, DMP RAG and evaluator: key-sharded workers, AI dispatcher, ChromaDB DMP store, grading engine |
 
-## References
+## Resources
 
-1. Harden, R. M., et al. (1975). *Assessment of clinical competence using objective structured examination.* BMJ, 1(5955), 447–451.
-2. Lewis, P., et al. (2020). *Retrieval-augmented generation for knowledge-intensive NLP tasks.* NeurIPS 33.
-3. Reimers, N., & Gurevych, I. (2019). *Sentence-BERT.* EMNLP-IJCNLP 2019.
-4. Basiri, A., et al. (2016). *Chaos engineering.* IEEE Software, 33(3), 35–41.
-5. Ministère de la Santé, Maroc, Direction du Médicament et de la Pharmacie (DMP). *Liste des médicaments et nomenclature nationale.*
+1. [Project Report](/resources/XECOS_Report_Final.pdf)
+2. [Presentation](/resouces/XECOS-presentation.pdf)
 
 ---
 
